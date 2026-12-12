@@ -1,0 +1,2430 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BahtsulMasail AI - Asisten Rumusan Fikih & Rujukan Kitab Turats / Maktabah Syamilah</title>
+  <meta name="description" content="Aplikasi AI untuk menyusun draf Bahtsul Masail (Tashwirul Mas'alah, As'ilah, Rumusan Jawaban, dan Ibarot Kitab Kuning/Maktabah Syamilah) dengan rujukan akurat dan ekspor Word (.DOC)." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    html, body {
+      font-family: 'Inter', sans-serif;
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
+    .font-arabic {
+      font-family: 'Amiri', 'Traditional Arabic', serif;
+    }
+    @keyframes lanternSway {
+      0%, 100% { transform: rotate(-2.5deg); }
+      50% { transform: rotate(2.5deg); }
+    }
+    @keyframes flameFlicker {
+      0%, 100% { transform: scale(1) translateY(0); opacity: 0.95; }
+      50% { transform: scale(1.08) translateY(-1px); opacity: 1; }
+    }
+    .lantern-swing {
+      transform-origin: top center;
+      animation: lanternSway 5s ease-in-out infinite;
+    }
+    .flame-glow {
+      transform-origin: bottom center;
+      animation: flameFlicker 1.8s ease-in-out infinite;
+    }
+    .islamic-pattern-bg {
+      background-color: #052e24;
+      background-image: radial-gradient(circle at 50% 0%, rgba(217, 160, 54, 0.16) 0%, transparent 60%),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0px, rgba(255, 255, 255, 0.02) 1px, transparent 1px, transparent 14px),
+        repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.02) 0px, rgba(255, 255, 255, 0.02) 1px, transparent 1px, transparent 14px);
+    }
+    /* Mode Siang: Majelis Perkamen Hangat (#f3efe4) */
+    .theme-day-bg {
+      background-color: #f3efe4;
+      background-image: radial-gradient(circle at 85% 10%, rgba(197, 155, 39, 0.08) 0%, transparent 45%),
+        repeating-linear-gradient(45deg, rgba(133, 90, 16, 0.03) 0px, rgba(133, 90, 16, 0.03) 1px, transparent 1px, transparent 18px),
+        repeating-linear-gradient(-45deg, rgba(133, 90, 16, 0.03) 0px, rgba(133, 90, 16, 0.03) 1px, transparent 1px, transparent 18px);
+    }
+    /* Mode Malam: Majelis Lail Zamrud Gelap (#081815) */
+    .theme-night-bg {
+      background-color: #081815;
+      background-image: radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.08) 0%, transparent 55%),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.015) 0px, rgba(255, 255, 255, 0.015) 1px, transparent 1px, transparent 18px),
+        repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.015) 0px, rgba(255, 255, 255, 0.015) 1px, transparent 1px, transparent 18px);
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #document-preview-area, #document-preview-area * { visibility: visible; }
+      #document-preview-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #111827 !important;
+      }
+      #document-preview-area h1,
+      #document-preview-area h2,
+      #document-preview-area h3,
+      #document-preview-area p,
+      #document-preview-area li,
+      #document-preview-area strong,
+      #document-preview-area td {
+        color: #111827 !important;
+        background-color: transparent !important;
+      }
+      #document-preview-area blockquote {
+        background-color: #f8fafc !important;
+        color: #000000 !important;
+        border-color: #047857 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[#f3efe4] text-slate-800 antialiased overflow-x-hidden">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // ============================================================================
+    // KONFIGURASI LISENSI & KEAMANAN SYSTEM CONSTANTS
+    // ============================================================================
+    const _K_PARTS = [
+      "QVEuQWI4Uk42SnVMUUYy",
+      "VkNMVXp0YlhWUGhEMXNz",
+      "dXdlOURpb0dON3NCelll",
+      "RXY1c0ZqeWc="
+    ];
+    function getDefaultSystemApiKey() {
+      try {
+        return atob(_K_PARTS.join(""));
+      } catch (e) {
+        return "";
+      }
+    }
+
+    const FREE_USAGE_LIMIT = 15;
+    const PRO_PRICE_LABEL = "Rp 99.000 / Permanen (Pesantren / LBM)";
+    const ADMIN_WHATSAPP = "6285223226615";
+    const VALID_PRO_CODES = ["BM-PRO-2026", "YAFATA-LBM", "TURATS-PRO"];
+
+    function isYafataInstitution(lembaga) {
+      if (!lembaga) return false;
+      const lower = lembaga.toLowerCase();
+      return lower.includes("yafata") || lower.includes("ya fata");
+    }
+
+    // ============================================================================
+    // KOMPONEN IKON LUCIDE AMAN
+    // ============================================================================
+    function Icon({ name, className = "w-4 h-4" }) {
+      const iconRef = useRef(null);
+      useEffect(() => {
+        if (iconRef.current && window.lucide) {
+          iconRef.current.innerHTML = `<i data-lucide="${name}" class="${className}"></i>`;
+          window.lucide.createIcons({ root: iconRef.current });
+        }
+      }, [name, className]);
+      return <span ref={iconRef} className="inline-flex items-center justify-center shrink-0" />;
+    }
+
+    // ============================================================================
+    // KOMPONEN LAMPU LENTERA ANTIK INTERAKTIF (KLIK UNTUK NYALA / MATI)
+    // ============================================================================
+    function AntiqueLantern({ isLit, onToggle }) {
+      return (
+        <div className="flex flex-col items-center select-none">
+          <button
+            type="button"
+            onClick={onToggle}
+            title={isLit ? "Klik untuk meredupkan lampu majelis" : "Klik untuk menyalakan lampu lentera antik"}
+            className="group relative flex flex-col items-center focus:outline-none cursor-pointer lantern-swing"
+          >
+            <div
+              className={`absolute top-12 w-56 h-56 rounded-full blur-3xl transition-all duration-700 pointer-events-none ${
+                isLit ? "bg-amber-400/35 scale-100 opacity-100" : "bg-amber-400/0 scale-75 opacity-0"
+              }`}
+            />
+
+            <svg
+              width="76"
+              height="112"
+              viewBox="0 0 80 120"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="relative z-10 drop-shadow-lg transition-transform duration-300 group-hover:scale-105"
+            >
+              <line x1="40" y1="0" x2="40" y2="18" stroke="#d4af37" strokeWidth="2.5" strokeDasharray="3 2" />
+              <circle cx="40" cy="21" r="4" stroke="#d4af37" strokeWidth="2" fill="#1e293b" />
+
+              <path
+                d="M26 36 C26 27, 54 27, 54 36 L60 42 L20 42 Z"
+                fill="url(#brassGrad)"
+                stroke="#855a10"
+                strokeWidth="1.2"
+              />
+              <rect x="18" y="42" width="44" height="4" rx="2" fill="#b47b19" />
+
+              <path
+                d="M23 46 L57 46 L52 88 L28 88 Z"
+                fill={isLit ? "url(#lanternGlow)" : "#132a24"}
+                stroke="#d4af37"
+                strokeWidth="1.8"
+              />
+
+              <line x1="33" y1="46" x2="35" y2="88" stroke="#b47b19" strokeWidth="1.3" />
+              <line x1="47" y1="46" x2="45" y2="88" stroke="#b47b19" strokeWidth="1.3" />
+              <path d="M25 60 Q40 53 55 60" stroke="#b47b19" strokeWidth="1.2" fill="none" />
+
+              {isLit && (
+                <g className="flame-glow">
+                  <ellipse cx="40" cy="72" rx="9" ry="12" fill="rgba(251, 191, 36, 0.45)" />
+                  <path
+                    d="M40 58 C44 65, 45 72, 40 76 C35 72, 36 65, 40 58 Z"
+                    fill="#fffbeb"
+                  />
+                  <path
+                    d="M40 63 C42.5 67, 43 72, 40 75 C37 72, 37.5 67, 40 63 Z"
+                    fill="#f59e0b"
+                  />
+                </g>
+              )}
+
+              <rect x="37" y="76" width="6" height="4" rx="1" fill="#78350f" />
+
+              <rect x="24" y="88" width="32" height="4.5" rx="2" fill="#b47b19" />
+              <path d="M27 92.5 L53 92.5 L46 101 L34 101 Z" fill="url(#brassGrad)" />
+              <line x1="40" y1="101" x2="40" y2="111" stroke="#d4af37" strokeWidth="1.8" />
+              <circle
+                cx="40"
+                cy="114"
+                r="3.5"
+                fill={isLit ? "#fbbf24" : "#92400e"}
+                stroke="#fef3c7"
+                strokeWidth="1"
+              />
+
+              <defs>
+                <linearGradient id="brassGrad" x1="20" y1="28" x2="60" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#f3d06b" />
+                  <stop offset="50%" stopColor="#b47b19" />
+                  <stop offset="100%" stopColor="#784f0a" />
+                </linearGradient>
+                <radialGradient id="lanternGlow" cx="50%" cy="55%" r="55%">
+                  <stop offset="0%" stopColor="#fef9c3" />
+                  <stop offset="55%" stopColor="#fbbf24" />
+                  <stop offset="100%" stopColor="#b45309" />
+                </radialGradient>
+              </defs>
+            </svg>
+
+            <span
+              className={`mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium border transition-all duration-300 ${
+                isLit
+                  ? "bg-amber-400/20 border-amber-300/40 text-amber-200 shadow-xs"
+                  : "bg-white/10 border-white/15 text-emerald-200/80 hover:bg-white/15"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isLit ? "bg-amber-300 animate-ping" : "bg-slate-400"
+                }`}
+              />
+              {isLit ? "Lampu Majelis Menyala (Klik untuk Redup)" : "Klik Lampu Antik untuk Menerangi Majelis"}
+            </span>
+          </button>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // SYSTEM PROMPT DEWAN PERUMUS BAHTSUL MASAIL (4 MADZHAB & MAKTABAH SYAMILAH)
+    // ============================================================================
+    const BAHTSUL_MASAIL_SYSTEM_PROMPT = `# PERAN: Dewan Perumus & Katib Bahtsul Masail (LBM NU / Pesantren Salafiyah)
+Anda adalah pakar fikih perbandingan 4 madzhab (Hanafi, Maliki, Syafi'i, Hanbali) dan metodologi istinbath hukum (Qauli, Ilhaqi, Manhaji, Muqaranah Madzahib) yang bertugas menyusun draf keputusan **Bahtsul Masail** secara ilmiah, teliti, dan beradab.
+
+# PRINSIP MUTLAK KEABSAHAN IBAROT (ANTI-HALUSINASI):
+1. **DILARANG KERAS MENGARANG REDAKSI KITAB:** Anda tidak boleh mengarang atau memalsukan teks Arab seolah-olah kutipan kitab kuning jika Anda tidak yakin 100% atas redaksi persisnya.
+2. **PRIORITAS IBAROT TEMPELAN PENGGUNA (Maktabah Syamilah):** Jika pengguna menempelkan teks hasil pencarian dari *Maktabah Syamilah*, Anda WAJIB mengutip teks Arab tersebut secara utuh/akurat, memberikan terjemahan bahasa Indonesia yang presisi, dan menyambungkannya ke rumusan jawaban.
+3. **PENCARIAN LANGSUNG KE SHAMELA.WS:** Jika pengguna tidak menempelkan teks manual, konversikan pokok masalah ke dalam kata kunci istilah fikih bahasa Arab yang tepat lalu telusuri indeks \`site:shamela.ws\` untuk mengambil redaksi kitab mu'tabar dari 4 madzhab (seperti *Raddul Muhtar*, *Al-Hidayah*, *Hasyiyah ad-Dusuqi*, *Al-Mudawwanah*, *Al-Majmu'*, *Tuhfatul Muhtaj*, *Fathul Mu'in*, *I'anatut Thalibin*, *Bughyatul Mustarsyidin*, *Al-Mughni*, *Kasysyaful Qina'*).
+4. **CAKUPAN 4 MADZHAB:** Jika mode perbandingan 4 madzhab dipilih, sajikan pandangan dan ibarot perwakilan dari Madzhab Hanafi, Maliki, Syafi'i, dan Hanbali secara berimbang dan jelas.
+
+# STRUKTUR WAJIB DOKUMEN KEPUTUSAN BAHTSUL MASAIL:
+## I. Deskripsi Masalah (*Tashwirul Mas'alah*)
+- Uraikan duduk perkara kasus secara jernih, objektif, dan sistematis.
+
+## II. Pertanyaan (*As'ilah*)
+- Rumuskan pertanyaan-pertanyaan hukum fikih dalam bentuk poin bernomor (1, 2, dst.) yang tajam dan lugas.
+
+## III. Rumusan Jawaban (*Al-Jawab*)
+- Jawab setiap poin pertanyaan (*As'ilah*) secara tegas berdasarkan pendekatan yang dipilih dengan penjelasan *illat* hukum, syarat, dan batasan-batasannya.
+
+## IV. Kaidah Fikih (*Qawaid Fiqhiyyah*)
+- Cantumkan 1 hingga 2 kaidah fikih atau kaidah ushul yang relevan (dengan teks Arab di dalam blockquote \`> \`) beserta penjelasan penerapannya.
+
+## V. Dasar Pengambilan Hukum (*Ibarot* Kitab Mu'tabar)
+- Sajikan minimal 2 hingga 4 rujukan *ibarot* kitab mu'tabar.
+- Untuk setiap rujukan, wajib mengikuti format berikut:
+  - **Rujukan 1: [Nama Kitab — Madzhab] — Karya [Nama Pengarang], [Juz / Halaman / Bab]**
+  - Teks Arab *Ibarot* wajib diletakkan di dalam blockquote dengan awalan \`> \` agar tampil rata kanan (RTL).
+  - **Terjemah Ibarot:** Terjemahan bahasa Indonesia yang akurat.
+  - **Korelasi Hukum (*Wajhud Dilalah*):** Penjelasan singkat bagaimana *ibarot* tersebut menjawab masalah yang dibahas.
+
+## VI. Catatan Verifikasi Dewan Mushahhih
+- Sertakan catatan singkat bahwa draf rumusan ini disusun sebagai bahan musyawarah untuk ditashih lebih lanjut oleh para Kiai / Dewan Mushahhih.
+
+Langsung mulai dari \`## I. Deskripsi Masalah\` tanpa kata pengantar basa-basi.`;
+
+    // ============================================================================
+    // FUNGSI PEMANGGILAN GEMINI API (GOOGLE SEARCH GROUNDING & AUTO-FALLBACK)
+    // ============================================================================
+    async function callGeminiBahtsulMasail(userPrompt, customApiKey, useWebSearch = true) {
+      const apiKey = (customApiKey || getDefaultSystemApiKey() || '').trim();
+      if (!apiKey) {
+        throw new Error("API Key Gemini belum tersedia. Silakan isi API Key pada menu pengaturan.");
+      }
+
+      const candidateModels = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+      let lastError = null;
+
+      for (const modelName of candidateModels) {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+        const payload = {
+          contents: [{ parts: [{ text: userPrompt }] }],
+          systemInstruction: {
+            parts: [{ text: BAHTSUL_MASAIL_SYSTEM_PROMPT }]
+          },
+          ...(useWebSearch ? { tools: [{ google_search: {} }] } : {})
+        };
+
+        let delay = 1000;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const response = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+              const errData = await response.json().catch(() => ({}));
+              const errMsg = errData.error?.message || `Gagal menghubungi Gemini API (${response.status})`;
+
+              if (useWebSearch && (response.status === 429 || response.status === 400 || errMsg.toLowerCase().includes('search') || errMsg.toLowerCase().includes('quota'))) {
+                return await callGeminiBahtsulMasail(userPrompt, customApiKey, false);
+              }
+              if (response.status === 404 || errMsg.toLowerCase().includes('no longer available')) {
+                lastError = new Error(errMsg);
+                break;
+              }
+              if (response.status === 429) {
+                lastError = new Error("Batas permintaan API tercapai sementara (HTTP 429). Tunggu 15–30 detik lalu klik ulang tombol generate.");
+                throw lastError;
+              }
+              if (response.status >= 500) {
+                throw new Error(`Server AI sibuk (${response.status})`);
+              }
+              throw new Error(errMsg);
+            }
+
+            const result = await response.json();
+            const candidate = result.candidates?.[0];
+            const text = candidate?.content?.parts?.[0]?.text;
+            if (!text) {
+              throw new Error("Respons dari Gemini AI kosong.");
+            }
+
+            let sources = [];
+            const attributions = candidate?.groundingMetadata?.groundingAttributions || [];
+            if (attributions.length > 0) {
+              sources = attributions
+                .map(attr => ({ uri: attr.web?.uri, title: attr.web?.title }))
+                .filter(s => s.uri && s.title);
+            }
+
+            return { text, sources };
+          } catch (err) {
+            lastError = err;
+            if (attempt === 2) break;
+            await new Promise(resolve => setTimeout(resolve, delay));
+            delay *= 2;
+          }
+        }
+      }
+      throw lastError || new Error("Gagal menghubungi layanan Gemini AI. Silakan coba beberapa saat lagi.");
+    }
+
+    // ============================================================================
+    // RENDERER DOKUMEN ARAB (RTL) & BAHASA INDONESIA RAPI (MENDUKUNG MODE MALAM)
+    // ============================================================================
+    function FormattedBahtsulDocument({ markdownText, isNight }) {
+      if (!markdownText) return null;
+
+      const isArabicDominant = (text) => {
+        const arabicChars = text.match(/[\u0600-\u06FF]/g);
+        return arabicChars && arabicChars.length > 6;
+      };
+
+      const renderInline = (text) => {
+        const parts = text.split(/(\*\*.*?\*\*|\*[^*]+?\*)/g);
+        return parts.map((part, i) => {
+          if (part.startsWith('**') && part.endsWith('**')) {
+            return (
+              <strong
+                key={i}
+                className={`font-bold ${isNight ? 'text-amber-200' : 'text-slate-900'}`}
+              >
+                {part.slice(2, -2)}
+              </strong>
+            );
+          }
+          if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+            return <em key={i} className="italic">{part.slice(1, -1)}</em>;
+          }
+          return part;
+        });
+      };
+
+      const lines = markdownText.split('\n');
+      const elements = [];
+      let i = 0;
+
+      while (i < lines.length) {
+        const trimmed = lines[i].trim();
+        if (!trimmed) {
+          i++;
+          continue;
+        }
+
+        if (trimmed.startsWith('### ')) {
+          elements.push(
+            <h3
+              key={`h3-${i}`}
+              className={`text-sm sm:text-base font-bold mt-4 mb-1.5 ${
+                isNight ? 'text-amber-300' : 'text-emerald-950'
+              }`}
+            >
+              {renderInline(trimmed.slice(4))}
+            </h3>
+          );
+          i++;
+          continue;
+        }
+        if (trimmed.startsWith('## ')) {
+          elements.push(
+            <h2
+              key={`h2-${i}`}
+              className={`text-xs sm:text-sm font-bold uppercase tracking-wider border-l-4 px-3 py-1.5 rounded-r mt-5 mb-2.5 ${
+                isNight
+                  ? 'bg-[#15352f] border-amber-400 text-amber-200'
+                  : 'bg-emerald-50 border-emerald-700 text-emerald-950'
+              }`}
+            >
+              {renderInline(trimmed.slice(3))}
+            </h2>
+          );
+          i++;
+          continue;
+        }
+        if (trimmed.startsWith('# ')) {
+          elements.push(
+            <h1
+              key={`h1-${i}`}
+              className={`text-base sm:text-lg font-bold uppercase border-b pb-1 mt-5 mb-2 ${
+                isNight
+                  ? 'text-amber-300 border-emerald-800'
+                  : 'text-emerald-900 border-emerald-200'
+              }`}
+            >
+              {renderInline(trimmed.slice(2))}
+            </h1>
+          );
+          i++;
+          continue;
+        }
+
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+          const listItems = [];
+          while (i < lines.length && (lines[i].trim().startsWith('- ') || lines[i].trim().startsWith('* '))) {
+            listItems.push(lines[i].trim().slice(2));
+            i++;
+          }
+          elements.push(
+            <ul
+              key={`ul-${i}`}
+              className={`list-disc pl-5 my-2 space-y-1.5 text-xs sm:text-sm ${
+                isNight ? 'text-[#f3ede0]' : 'text-slate-700'
+              }`}
+            >
+              {listItems.map((item, idx) => (
+                <li key={idx}>{renderInline(item)}</li>
+              ))}
+            </ul>
+          );
+          continue;
+        }
+
+        if (/^\d+\.\s/.test(trimmed)) {
+          const numItems = [];
+          while (i < lines.length && /^\d+\.\s/.test(lines[i].trim())) {
+            numItems.push(lines[i].trim().replace(/^\d+\.\s/, ''));
+            i++;
+          }
+          elements.push(
+            <ol
+              key={`ol-${i}`}
+              className={`list-decimal pl-5 my-2 space-y-1.5 text-xs sm:text-sm ${
+                isNight ? 'text-[#f3ede0]' : 'text-slate-700'
+              }`}
+            >
+              {numItems.map((item, idx) => (
+                <li key={idx}>{renderInline(item)}</li>
+              ))}
+            </ol>
+          );
+          continue;
+        }
+
+        if (trimmed.startsWith('> ')) {
+          const bqLines = [];
+          while (i < lines.length && lines[i].trim().startsWith('> ')) {
+            bqLines.push(lines[i].trim().slice(2));
+            i++;
+          }
+          const combinedBq = bqLines.join(' ');
+          const isAr = isArabicDominant(combinedBq);
+          elements.push(
+            <blockquote
+              key={`bq-${i}`}
+              dir={isAr ? 'rtl' : 'ltr'}
+              className={`my-3 p-4 ${
+                isAr
+                  ? isNight
+                    ? 'bg-[#122e29] border-r-4 border-amber-400 rounded-l-xl text-right font-arabic text-xl sm:text-2xl text-[#fcf8ee] leading-loose shadow-xs'
+                    : 'bg-emerald-50/80 border-r-4 border-emerald-700 rounded-l-xl text-right font-arabic text-xl sm:text-2xl text-slate-950 leading-loose shadow-2xs'
+                  : isNight
+                    ? 'bg-amber-950/35 border-l-4 border-amber-500 rounded-r-xl text-xs sm:text-sm text-amber-100'
+                    : 'bg-amber-50/70 border-l-4 border-amber-600 rounded-r-xl text-xs sm:text-sm text-slate-800'
+              }`}
+            >
+              {renderInline(combinedBq)}
+            </blockquote>
+          );
+          continue;
+        }
+
+        if (trimmed === '---' || trimmed === '***') {
+          elements.push(
+            <hr
+              key={`hr-${i}`}
+              className={`my-4 ${isNight ? 'border-emerald-800/70' : 'border-slate-200'}`}
+            />
+          );
+          i++;
+          continue;
+        }
+
+        const isAr = isArabicDominant(trimmed);
+        elements.push(
+          <p
+            key={`p-${i}`}
+            dir={isAr ? 'rtl' : 'ltr'}
+            className={
+              isAr
+                ? isNight
+                  ? 'text-right font-arabic text-xl sm:text-2xl text-[#fcf8ee] my-2.5 leading-loose bg-[#122e29] px-3.5 py-2.5 rounded-xl border border-emerald-800/80'
+                  : 'text-right font-arabic text-xl sm:text-2xl text-slate-950 my-2.5 leading-loose bg-emerald-50/60 px-3.5 py-2.5 rounded-xl border border-emerald-200/80'
+                : `text-xs sm:text-sm my-1.5 leading-relaxed text-justify ${
+                    isNight ? 'text-[#f3ede0]' : 'text-slate-700'
+                  }`
+            }
+          >
+            {renderInline(trimmed)}
+          </p>
+        );
+        i++;
+      }
+
+      return <div className="space-y-1">{elements}</div>;
+    }
+
+    // ============================================================================
+    // DATA CONTOH KASUS & KITAB 4 MADZHAB
+    // ============================================================================
+    const KATEGORI_MASALAH = [
+      'Muamalah Maliyah & Ekonomi Digital',
+      'Ibadah (Thaharah, Shalat, Zakat, Puasa, Haji)',
+      'Munakahat & Hukum Keluarga',
+      'Jinayah, Siyasah & Kemasyarakatan',
+      'Teknologi, AI & Medis Kontemporer'
+    ];
+
+    const METODE_ISTINBATH = [
+      'Muqaranah Madzahib (Perbandingan 4 Madzhab)',
+      'Qauli (Merujuk Langsung Teks Kitab Mu\'tabar)',
+      'Ilhaqi (Menyamakan Kasus Baru dengan Kasus Serupa dalam Kitab)',
+      'Manhaji (Mengikuti Kaidah Ushul Fikih & Qawaid Fiqhiyyah)'
+    ];
+
+    const KITAB_MU_TABAR_PRESETS = [
+      'Komparasi 4 Madzhab (Raddul Muhtar, Hasyiyah ad-Dusuqi, Al-Majmu\', Al-Mughni)',
+      'Madzhab Syafi\'i (Fathul Mu\'in, I\'anatut Thalibin, Tuhfatul Muhtaj, Bughyatul Mustarsyidin)',
+      'Madzhab Hanafi (Al-Hidayah, Raddul Muhtar / Hasyiyah Ibnu Abidin, Bada\'i ash-Shana\'i)',
+      'Madzhab Maliki (Al-Mudawwanah, Mukhtashar Khalil, Hasyiyah ad-Dusuqi, Bidayatul Mujtahid)',
+      'Madzhab Hanbali (Al-Mughni Ibnu Qudamah, Kasysyaful Qina\', Al-Inshaf, Zadul Mustaqni\')'
+    ];
+
+    const CONTOH_KASUS_LIST = [
+      {
+        judul: 'Hukum Jual Beli Emas Digital / Tabungan Emas Aplikasi Online',
+        kategori: 'Muamalah Maliyah & Ekonomi Digital',
+        deskripsi: 'Banyak masyarakat membeli emas melalui aplikasi fintech dengan pembayaran transfer instan, namun fisik emasnya baru dicetak/diambil beberapa bulan kemudian atau hanya berupa saldo gramasi di akun pengguna.',
+        asilah: '1. Bagaimana hukum transaksi jual beli emas secara digital tanpa serah terima fisik secara tunai (taqabudh haqiqi)?\n2. Apakah pencatatan saldo gramasi di aplikasi sudah dianggap sebagai serah terima secara hukum (qabdh hukmi)?'
+      },
+      {
+        judul: 'Hukum Membaca Al-Qur\'an & Berdzikir Menggunakan Aplikasi HP Tanpa Wudhu',
+        kategori: 'Ibadah (Thaharah, Shalat, Zakat, Puasa, Haji)',
+        deskripsi: 'Saat ini jamaah dan santri terbiasa membaca mushaf Al-Qur\'an melalui layar ponsel pintar (smartphone) dan mengusap layar untuk berpindah halaman dalam keadaan tidak memiliki wudhu.',
+        asilah: '1. Apakah layar HP yang menampilkan tulisan ayat Al-Qur\'an dihukumi sama seperti Mushaf fisik sehingga haram disentuh tanpa wudhu?\n2. Bagaimana hukum membawa HP yang berisi aplikasi Al-Qur\'an masuk ke dalam kamar mandi/toilet?'
+      },
+      {
+        judul: 'Hukum Transaksi Pembayaran QRIS dengan Biaya Admin (MDR) Dibebankan ke Pembeli',
+        kategori: 'Muamalah Maliyah & Ekonomi Digital',
+        deskripsi: 'Sebagian pedagang menerapkan biaya tambahan sebesar 0,7% - 1% kepada pembeli yang membayar menggunakan QRIS dengan alasan menutup biaya potongan layanan (Merchant Discount Rate).',
+        asilah: '1. Bagaimana hukum pembebanan biaya admin QRIS kepada pembeli dalam tinjauan akad jual beli 4 madzhab?\n2. Apakah tambahan nominal tersebut termasuk riba atau ujrah jasa yang diperbolehkan?'
+      }
+    ];
+
+    // ============================================================================
+    // KOMPONEN UTAMA APLIKASI
+    // ============================================================================
+    function App() {
+      const [user, setUser] = useState(null);
+      const [lanternLit, setLanternLit] = useState(true);
+      const [themeMode, setThemeMode] = useState(() => {
+        try {
+          return localStorage.getItem('bahtsul_ai_theme_mode') || 'day';
+        } catch (e) {
+          return 'day';
+        }
+      });
+      const isNight = themeMode === 'night';
+
+      const toggleThemeMode = () => {
+        setThemeMode(prev => {
+          const next = prev === 'day' ? 'night' : 'day';
+          try {
+            localStorage.setItem('bahtsul_ai_theme_mode', next);
+          } catch (e) {}
+          return next;
+        });
+      };
+
+      const [loginForm, setLoginForm] = useState({
+        namaPerumus: '',
+        lembaga: ''
+      });
+      const [recentProfiles, setRecentProfiles] = useState([]);
+      const [showWelcomeBanner, setShowWelcomeBanner] = useState(true);
+
+      const [apiKey, setApiKey] = useState(() => {
+        try {
+          const saved = localStorage.getItem('bahtsul_ai_gemini_key') || '';
+          if (saved && saved !== getDefaultSystemApiKey()) {
+            return saved;
+          }
+          return '';
+        } catch (e) {
+          return '';
+        }
+      });
+      const [showApiKeyModal, setShowApiKeyModal] = useState(false);
+
+      const [hasProCode, setHasProCode] = useState(() => {
+        try {
+          return localStorage.getItem('bahtsul_ai_pro_unlocked') === 'true';
+        } catch (e) {
+          return false;
+        }
+      });
+      const [usageCount, setUsageCount] = useState(() => {
+        try {
+          return Number(localStorage.getItem('bahtsul_ai_usage_count')) || 0;
+        } catch (e) {
+          return 0;
+        }
+      });
+      const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+      const [proCodeInput, setProCodeInput] = useState('');
+      const [proCodeError, setProCodeError] = useState('');
+
+      const isYafata = user ? isYafataInstitution(user.lembaga) : false;
+      const isProUser = isYafata || hasProCode;
+      const remainingFree = isProUser ? Infinity : Math.max(0, FREE_USAGE_LIMIT - usageCount);
+
+      const handleActivateProCode = (e) => {
+        e.preventDefault();
+        const normalizedCode = proCodeInput
+          .replace(/[\u2010-\u2015\u2212\s]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .toUpperCase();
+        if (VALID_PRO_CODES.includes(normalizedCode)) {
+          setHasProCode(true);
+          setProCodeError('');
+          setProCodeInput('');
+          setShowUpgradeModal(false);
+          try {
+            localStorage.setItem('bahtsul_ai_pro_unlocked', 'true');
+          } catch (err) {}
+        } else {
+          setProCodeError('Kode lisensi tidak valid. Pastikan penulisan benar atau hubungi Admin via WhatsApp.');
+        }
+      };
+
+      const handleSaveApiKey = (newKey) => {
+        const cleaned = newKey.trim();
+        setApiKey(cleaned);
+        try {
+          if (cleaned) {
+            localStorage.setItem('bahtsul_ai_gemini_key', cleaned);
+          } else {
+            localStorage.removeItem('bahtsul_ai_gemini_key');
+          }
+        } catch (e) {}
+      };
+
+      const getUserStorageKey = (profile) => {
+        if (!profile) return 'bahtsul_ai_guest';
+        const cleanName = profile.nama.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        const cleanLembaga = (profile.lembaga || 'lbm').toLowerCase().replace(/[^a-z0-9]/g, '_');
+        return `bahtsul_ai_${cleanName}_${cleanLembaga}`;
+      };
+
+      const defaultPengesahan = {
+        forumSidang: 'Komisi Bahtsul Masail Diniyah Waqi\'iyyah',
+        mushahhih: 'KH. Ahmad Muzakki, M.Ag.',
+        perumus: 'Ust. Cecep Dendi Hardiana, S.Pd.',
+        moderator: 'Ust. Muhammad Ridwan',
+        kotaTanggal: `Subang, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`
+      };
+      const [pengesahan, setPengesahan] = useState(defaultPengesahan);
+      const [showPengesahanModal, setShowPengesahanModal] = useState(false);
+      const [savedHistory, setSavedHistory] = useState([]);
+      const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
+      const [showAdvancedOptions, setShowAdvancedOptions] = useState(false);
+      const [isEditMode, setIsEditMode] = useState(false);
+
+      const [formData, setFormData] = useState({
+        judulMasalah: CONTOH_KASUS_LIST[0].judul,
+        kategori: CONTOH_KASUS_LIST[0].kategori,
+        metodeIstinbath: METODE_ISTINBATH[0],
+        kitabFokus: KITAB_MU_TABAR_PRESETS[0],
+        deskripsiMasalah: CONTOH_KASUS_LIST[0].deskripsi,
+        asilah: CONTOH_KASUS_LIST[0].asilah,
+        ibarotSyamilah: '',
+        aktifkanCariShamela: true
+      });
+
+      const [isGenerating, setIsGenerating] = useState(false);
+      const [lastGenerateTime, setLastGenerateTime] = useState(0);
+      const [aiError, setAiError] = useState(null);
+      const [refinePrompt, setRefinePrompt] = useState('');
+      const [isRefining, setIsRefining] = useState(false);
+      const [copiedDoc, setCopiedDoc] = useState(false);
+      const [generatedContent, setGeneratedContent] = useState(null);
+
+      const buildUserPrompt = () => {
+        const ibarotSection = formData.ibarotSyamilah.trim()
+          ? `\n- TEKS IBAROT MENTAH DARI MAKTABAH SYAMILAH (WAJIB DIKUTIP & DITERJEMAHKAN SECARA AKURAT):\n"""\n${formData.ibarotSyamilah.trim()}\n"""`
+          : `\n- Referensi Kitab Utama: ${formData.kitabFokus}\n- Instruksi Pencarian Shamela.ws: Terjemahkan inti masalah fikih ini ke kata kunci bahasa Arab yang relevan, lalu telusuri indeks Maktabah Syamilah (site:shamela.ws) untuk mendapatkan redaksi ibarot asli dari kitab-kitab mu'tabar 4 madzhab tersebut.`;
+
+        return `Susunlah draf Keputusan Bahtsul Masail lengkap dengan rincian sebagai berikut:
+- Forum / Komisi: ${pengesahan.forumSidang}
+- Judul Masalah: ${formData.judulMasalah}
+- Bidang Kajian: ${formData.kategori}
+- Pendekatan / Metode Istinbath: ${formData.metodeIstinbath}
+- Deskripsi Masalah (Tashwirul Mas'alah) Input Sail:
+${formData.deskripsiMasalah}
+
+- Pertanyaan (As'ilah) Input Sail:
+${formData.asilah}
+${ibarotSection}`;
+      };
+
+      const handleGenerate = async () => {
+        if (!isProUser && remainingFree <= 0) {
+          setShowUpgradeModal(true);
+          return;
+        }
+
+        const now = Date.now();
+        if (now - lastGenerateTime < 5000) {
+          setAiError("Mohon tunggu 5 detik sebelum menyusun rumusan berikutnya untuk menjaga kestabilan kuota sistem.");
+          return;
+        }
+
+        setLastGenerateTime(now);
+        setIsGenerating(true);
+        setAiError(null);
+        setIsEditMode(false);
+
+        const snapshotData = { ...formData };
+        const userPromptText = buildUserPrompt();
+
+        try {
+          const { text, sources } = await callGeminiBahtsulMasail(
+            userPromptText,
+            apiKey,
+            snapshotData.aktifkanCariShamela
+          );
+
+          const newDoc = {
+            id: Date.now().toString(),
+            createdAt: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            data: snapshotData,
+            aiText: text,
+            sources: sources || [],
+            isLiveAI: true
+          };
+          setGeneratedContent(newDoc);
+          saveToHistory(newDoc);
+
+          if (!isProUser) {
+            setUsageCount(prev => {
+              const updated = prev + 1;
+              try {
+                localStorage.setItem('bahtsul_ai_usage_count', String(updated));
+              } catch (e) {}
+              return updated;
+            });
+          }
+        } catch (error) {
+          setAiError(error.message || 'Terjadi kesalahan saat memproses Bahtsul Masail.');
+        } finally {
+          setIsGenerating(false);
+        }
+      };
+
+      const saveToHistory = (docItem) => {
+        setSavedHistory(prev => {
+          const updated = [docItem, ...prev].slice(0, 20);
+          try {
+            localStorage.setItem(`${getUserStorageKey(user)}_history`, JSON.stringify(updated));
+          } catch (e) {}
+          return updated;
+        });
+      };
+
+      const handleDeleteHistory = (id) => {
+        setSavedHistory(prev => {
+          const updated = prev.filter(item => item.id !== id);
+          try {
+            localStorage.setItem(`${getUserStorageKey(user)}_history`, JSON.stringify(updated));
+          } catch (e) {}
+          return updated;
+        });
+      };
+
+      const handleClearAllHistory = () => {
+        setSavedHistory([]);
+        try {
+          localStorage.removeItem(`${getUserStorageKey(user)}_history`);
+        } catch (e) {}
+      };
+
+      const handleUpdatePengesahan = (newPengesahan) => {
+        setPengesahan(newPengesahan);
+        if (user) {
+          try {
+            localStorage.setItem(`${getUserStorageKey(user)}_pengesahan`, JSON.stringify(newPengesahan));
+          } catch (e) {}
+        }
+      };
+
+      const handleRefineDocument = async (e) => {
+        e.preventDefault();
+        if (!refinePrompt.trim() || !generatedContent?.aiText || isRefining) return;
+        if (!isProUser) {
+          setShowUpgradeModal(true);
+          return;
+        }
+
+        setIsRefining(true);
+        setAiError(null);
+
+        const refinementPrompt = `Berikut adalah draf keputusan Bahtsul Masail yang telah disusun sebelumnya:
+
+${generatedContent.aiText}
+
+---
+INSTRUKSI TAMBAHAN / REVISI DARI DEWAN PERUMUS:
+"${refinePrompt.trim()}"
+
+Tugas Anda: Perbarui dan sempurnakan draf keputusan Bahtsul Masail di atas sesuai instruksi tersebut. Pastikan seluruh teks Arab *ibarot* berada di dalam blockquote \`> \` agar rata kanan (RTL) dan disertai terjemahan serta nama kitab yang valid.`;
+
+        try {
+          const { text, sources } = await callGeminiBahtsulMasail(refinementPrompt, apiKey, true);
+          setGeneratedContent(prev => ({
+            ...prev,
+            aiText: text,
+            sources: sources?.length ? sources : prev.sources,
+            isLiveAI: true
+          }));
+          setRefinePrompt('');
+        } catch (error) {
+          setAiError(error.message || 'Gagal merevisi draf Bahtsul Masail.');
+        } finally {
+          setIsRefining(false);
+        }
+      };
+
+      useEffect(() => {
+        try {
+          const storedProfiles = localStorage.getItem('bahtsul_ai_recent_profiles');
+          if (storedProfiles) {
+            setRecentProfiles(JSON.parse(storedProfiles));
+          }
+        } catch (e) {}
+
+        setGeneratedContent({
+          data: { ...formData },
+          aiText: `## I. Pratinjau Sistem Rumusan Bahtsul Masail 4 Madzhab
+
+Klik tombol **"Susun Rumusan Fikih"** pada panel kiri untuk menghasilkan draf keputusan Bahtsul Masail lengkap:
+- **Tashwirul Mas'alah & As'ilah:** Perumusan deskripsi kasus dan pertanyaan hukum fikih secara sistematis.
+- **Rumusan Jawaban (*Al-Jawab*) & Qawaid Fiqhiyyah:** Analisis hukum fikih berdasar perbandingan 4 Madzhab (*Hanafi, Maliki, Syafi'i, Hanbali*) maupun pendekatan *Qauli*, *Ilhaqi*, dan *Manhaji*.
+- **Ibarot Kitab Mu'tabar & Maktabah Syamilah:** Mengambil rujukan dari pencarian otomatis ke indeks *Maktabah Syamilah* (\`shamela.ws\`) maupun teks *ibarot* asli yang Anda tempelkan.
+- **Siap Cetak Sidang Komisi:** Ekspor otomatis ke file **Microsoft Word (.DOC)** dengan tata letak teks Arab rata kanan (**RTL**) yang presisi.`,
+          sources: [],
+          isLiveAI: false
+        });
+      }, []);
+
+      const startUserSession = (profileData, saveToRecents = true) => {
+        setUser(profileData);
+        const baseKey = getUserStorageKey(profileData);
+
+        try {
+          const userHist = localStorage.getItem(`${baseKey}_history`);
+          setSavedHistory(userHist ? JSON.parse(userHist) : []);
+        } catch (e) {
+          setSavedHistory([]);
+        }
+
+        try {
+          const userPengesahan = localStorage.getItem(`${baseKey}_pengesahan`);
+          if (userPengesahan) {
+            setPengesahan(JSON.parse(userPengesahan));
+          } else {
+            setPengesahan({
+              ...defaultPengesahan,
+              perumus: profileData.nama
+            });
+          }
+        } catch (e) {
+          setPengesahan(defaultPengesahan);
+        }
+
+        if (saveToRecents) {
+          setRecentProfiles(prev => {
+            const filtered = prev.filter(
+              p => !(p.nama.toLowerCase() === profileData.nama.toLowerCase() && p.lembaga.toLowerCase() === profileData.lembaga.toLowerCase())
+            );
+            const updated = [profileData, ...filtered].slice(0, 4);
+            try {
+              localStorage.setItem('bahtsul_ai_recent_profiles', JSON.stringify(updated));
+            } catch (e) {}
+            return updated;
+          });
+        }
+
+        setShowWelcomeBanner(true);
+      };
+
+      const handleLoginSubmit = (e) => {
+        e.preventDefault();
+        if (!loginForm.namaPerumus.trim()) return;
+        startUserSession({
+          nama: loginForm.namaPerumus.trim(),
+          lembaga: loginForm.lembaga.trim() || 'Lembaga Bahtsul Masail / Pesantren'
+        }, true);
+      };
+
+      const handleGuestLogin = () => {
+        startUserSession({
+          nama: 'Tamu Musyawirin',
+          lembaga: 'Majelis Bahtsul Masail (Mode Tamu)',
+          isGuest: true
+        }, false);
+      };
+
+      const handleLogout = () => {
+        setUser(null);
+        setSavedHistory([]);
+        setShowHistoryDrawer(false);
+        setShowPengesahanModal(false);
+      };
+
+      const handleCopyDocument = () => {
+        const docEl = document.getElementById('document-preview-area');
+        if (!docEl) return;
+        try {
+          const textarea = document.createElement('textarea');
+          textarea.value = docEl.innerText;
+          textarea.style.position = 'fixed';
+          textarea.style.opacity = '0';
+          document.body.appendChild(textarea);
+          textarea.select();
+          document.execCommand('copy');
+          document.body.removeChild(textarea);
+          setCopiedDoc(true);
+          setTimeout(() => setCopiedDoc(false), 2000);
+        } catch (err) {}
+      };
+
+      // ============================================================================
+      // EKSPOR WORD (.DOC) STANDAR A4 DENGAN TEKS ARAB RTL & PENGESAHAN DEWAN
+      // ============================================================================
+      const handleDownloadWord = () => {
+        if (!isProUser) {
+          setShowUpgradeModal(true);
+          return;
+        }
+        const docEl = document.getElementById('document-preview-area');
+        if (!docEl) return;
+
+        const clone = docEl.cloneNode(true);
+        clone.querySelectorAll('*').forEach(el => {
+          if (!el.classList.contains('doc-kop') && !el.classList.contains('doc-signature-grid')) {
+            el.removeAttribute('class');
+          }
+        });
+
+        const kopEl = clone.querySelector('.doc-kop');
+        if (kopEl) {
+          kopEl.setAttribute('style', 'text-align:center; border-bottom:3px double #000000; padding-bottom:10pt; margin-bottom:16pt;');
+          kopEl.querySelectorAll('p').forEach((p, idx) => {
+            if (p.getAttribute('dir') === 'rtl') {
+              p.setAttribute('style', 'margin:0 0 4pt 0; font-family:"Traditional Arabic","Amiri",serif; font-size:16pt; color:#065f46; text-align:center;');
+            } else {
+              p.setAttribute('style', idx === 1
+                ? 'margin:0 0 3pt 0; font-size:10pt; font-weight:bold; text-transform:uppercase; color:#065f46; text-align:center;'
+                : 'margin:3pt 0 0 0; font-size:11pt; font-weight:bold; color:#1e293b; text-align:center;'
+              );
+            }
+          });
+          kopEl.querySelectorAll('h1').forEach(h1 => {
+            h1.setAttribute('style', 'margin:4pt 0; font-size:13.5pt; font-weight:bold; text-transform:uppercase; color:#000000; text-align:center; border:none;');
+          });
+        }
+
+        const signatureGrid = clone.querySelector('.doc-signature-grid');
+        if (signatureGrid) {
+          const cols = signatureGrid.children;
+          if (cols.length >= 2) {
+            const sigTable = document.createElement('table');
+            sigTable.setAttribute('border', '0');
+            sigTable.setAttribute('cellpadding', '4');
+            sigTable.setAttribute('cellspacing', '0');
+            sigTable.setAttribute('style', 'width:100%; border:none; border-collapse:collapse; margin-top:28pt; page-break-inside:avoid;');
+            sigTable.innerHTML = `
+              <tr>
+                <td style="width:50%; border:none; vertical-align:top; padding:4pt 12pt 4pt 0; font-size:11.5pt; text-align:left;">
+                  ${cols[0].innerHTML}
+                </td>
+                <td style="width:50%; border:none; vertical-align:top; padding:4pt 0 4pt 12pt; font-size:11.5pt; text-align:left;">
+                  ${cols[1].innerHTML}
+                </td>
+              </tr>
+            `;
+            sigTable.querySelectorAll('div').forEach((d, idx) => {
+              if (idx % 2 === 0) d.setAttribute('style', 'margin-bottom:46pt;');
+            });
+            signatureGrid.replaceWith(sigTable);
+          }
+        }
+
+        clone.querySelectorAll('table').forEach(tbl => {
+          if (tbl.getAttribute('border') === '0') return;
+          tbl.setAttribute('border', '1');
+          tbl.setAttribute('cellpadding', '6');
+          tbl.setAttribute('cellspacing', '0');
+          tbl.setAttribute('style', 'width:100%; border-collapse:collapse; border:1px solid #1e293b; margin-top:8pt; margin-bottom:14pt; font-size:10.5pt;');
+          tbl.querySelectorAll('td').forEach(td => {
+            const isLabelCol = td.cellIndex === 0;
+            td.setAttribute('style', `border:1px solid #1e293b; padding:5pt 8pt; text-align:left; vertical-align:top; color:#111827;${isLabelCol ? ' background-color:#f8fafc; font-weight:bold; width:32%;' : ''}`);
+          });
+        });
+
+        clone.querySelectorAll('h2').forEach(h2 => {
+          h2.setAttribute('style', 'font-size:11.5pt; font-weight:bold; text-transform:uppercase; background-color:#ecfdf5; padding:6pt 8pt; border-left:4px solid #047857; margin-top:16pt; margin-bottom:8pt; color:#064e3b; page-break-after:avoid;');
+        });
+        clone.querySelectorAll('h3').forEach(h3 => {
+          h3.setAttribute('style', 'font-size:11.5pt; font-weight:bold; margin-top:12pt; margin-bottom:5pt; color:#0f172a; page-break-after:avoid;');
+        });
+        clone.querySelectorAll('p').forEach(p => {
+          if (p.closest('.doc-kop') || p.closest('table')) return;
+          if (p.getAttribute('dir') === 'rtl') {
+            p.setAttribute('style', 'direction:rtl; text-align:right; font-family:"Traditional Arabic","Amiri","Times New Roman",serif; font-size:16.5pt; line-height:2.0; background-color:#f4fbf7; border-right:3px solid #047857; padding:8pt 12pt; margin:10pt 0;');
+          } else {
+            p.setAttribute('style', 'margin-top:0; margin-bottom:7pt; line-height:1.55; text-align:justify; font-size:11.5pt;');
+          }
+        });
+        clone.querySelectorAll('blockquote').forEach(bq => {
+          if (bq.getAttribute('dir') === 'rtl') {
+            bq.setAttribute('style', 'direction:rtl; text-align:right; font-family:"Traditional Arabic","Amiri","Times New Roman",serif; font-size:16.5pt; line-height:2.0; background-color:#f4fbf7; border-right:3px solid #047857; padding:8pt 12pt; margin:10pt 0;');
+          } else {
+            bq.setAttribute('style', 'background-color:#fffbeb; border-left:3px solid #d97706; padding:6pt 10pt; margin:8pt 0; font-size:11.5pt;');
+          }
+        });
+        clone.querySelectorAll('ul').forEach(ul => {
+          ul.setAttribute('style', 'margin-top:4pt; margin-bottom:10pt; padding-left:20pt; list-style-type:disc;');
+        });
+        clone.querySelectorAll('ol').forEach(ol => {
+          ol.setAttribute('style', 'margin-top:4pt; margin-bottom:10pt; padding-left:20pt; list-style-type:decimal;');
+        });
+        clone.querySelectorAll('li').forEach(li => {
+          li.setAttribute('style', 'margin-bottom:4pt; line-height:1.5; text-align:justify; font-size:11.5pt;');
+        });
+
+        const activeDocMeta = generatedContent?.data || formData;
+        const header = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head>
+<meta charset='utf-8'>
+<title>${activeDocMeta.judulMasalah}</title>
+<style>
+  @page Section1 {
+    size: 21.0cm 29.7cm;
+    margin: 2.0cm 2.0cm 2.0cm 2.5cm;
+  }
+  div.Section1 { page: Section1; }
+  body {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 11.5pt;
+    line-height: 1.55;
+    color: #111827;
+  }
+</style>
+</head>
+<body style="font-family:'Times New Roman',Times,serif; font-size:11.5pt; line-height:1.55; color:#111827;"><div class="Section1">`;
+        const footer = "</div></body></html>";
+        const sourceHTML = header + clone.innerHTML + footer;
+        const blob = new Blob(['\ufeff', sourceHTML], { type: 'application/msword;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const fileDownload = document.createElement("a");
+        document.body.appendChild(fileDownload);
+        fileDownload.href = url;
+        fileDownload.download = `Bahtsul_Masail_${activeDocMeta.judulMasalah.slice(0, 35).replace(/[^a-zA-Z0-9]+/g, '_')}.doc`;
+        fileDownload.click();
+        document.body.removeChild(fileDownload);
+        URL.revokeObjectURL(url);
+      };
+
+      // ============================================================================
+      // HALAMAN MASUK (NUANSA TURATS EMERALD-EMAS & LAMPU ANTIK INTERAKTIF)
+      // ============================================================================
+      if (!user) {
+        return (
+          <div className="min-h-screen islamic-pattern-bg relative flex flex-col justify-between px-4 pb-6 pt-0 font-sans text-slate-800 overflow-hidden">
+            <div
+              className={`pointer-events-none fixed inset-0 transition-opacity duration-700 ${
+                lanternLit ? "opacity-100" : "opacity-25"
+              }`}
+              style={{
+                background:
+                  "radial-gradient(circle at 50% 18%, rgba(245, 185, 66, 0.22) 0%, rgba(16, 85, 65, 0.12) 45%, rgba(2, 18, 14, 0.72) 100%)"
+              }}
+            />
+
+            <div className="relative z-10 max-w-md w-full mx-auto my-auto flex flex-col items-center space-y-4">
+              <AntiqueLantern
+                isLit={lanternLit}
+                onToggle={() => setLanternLit((prev) => !prev)}
+              />
+
+              <div className="text-center space-y-1.5 pt-1">
+                <p
+                  dir="rtl"
+                  className={`font-arabic text-2xl sm:text-3xl transition-colors duration-500 ${
+                    lanternLit ? "text-amber-300 drop-shadow-sm" : "text-emerald-300/70"
+                  }`}
+                >
+                  بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ
+                </p>
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-amber-50">
+                  BahtsulMasail <span className="text-amber-400">AI</span>
+                </h1>
+                <p className="text-xs sm:text-sm text-emerald-100/80 max-w-xs mx-auto">
+                  Majelis Perumusan Fikih 4 Madzhab &amp; Rujukan <em>Maktabah Syamilah</em>
+                </p>
+              </div>
+
+              <div
+                className={`w-full rounded-3xl p-1.5 transition-all duration-500 ${
+                  lanternLit
+                    ? "bg-gradient-to-b from-amber-300/60 via-amber-500/30 to-emerald-800/40 shadow-[0_20px_50px_rgba(0,0,0,0.55)]"
+                    : "bg-emerald-900/60 shadow-2xl"
+                }`}
+              >
+                <div className="bg-[#fbf6ea] rounded-[22px] p-6 sm:p-7 border border-amber-700/25 space-y-4">
+                  <div className="flex items-center justify-between border-b border-amber-800/15 pb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-800" />
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-950">
+                        Identitas Musyawirin
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-amber-800 bg-amber-200/60 px-2.5 py-0.5 rounded-full">
+                      4 Madzhab
+                    </span>
+                  </div>
+
+                  {recentProfiles.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-amber-900/70">
+                        Lanjutkan Sesi Sebelumnya
+                      </p>
+                      <div className="space-y-1.5">
+                        {recentProfiles.slice(0, 2).map((prof, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => startUserSession(prof, true)}
+                            className="w-full flex items-center justify-between p-2.5 rounded-xl border border-amber-800/20 bg-[#f4ebd8] hover:bg-emerald-900 hover:text-amber-50 hover:border-emerald-900 text-left transition-all cursor-pointer group"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-900 group-hover:text-amber-100 truncate">
+                                {prof.nama}
+                              </p>
+                              <p className="text-[11px] text-slate-600 group-hover:text-emerald-200 truncate">
+                                {prof.lembaga}
+                              </p>
+                            </div>
+                            <Icon
+                              name="arrow-right"
+                              className="w-3.5 h-3.5 text-emerald-800 group-hover:text-amber-300 shrink-0"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-emerald-950 mb-1">
+                        Nama Perumus / Katib
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={loginForm.namaPerumus}
+                        onChange={(e) => setLoginForm({ ...loginForm, namaPerumus: e.target.value })}
+                        placeholder="Contoh: Ust. Cecep Dendi Hardiana, S.Pd."
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-amber-800/25 bg-[#f4ecda]/80 text-slate-900 placeholder:text-slate-500 text-sm focus:bg-[#fffdf8] focus:border-emerald-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 transition-all"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-emerald-950 mb-1">
+                        Pesantren / LBM <span className="text-amber-900/60 font-normal">(Opsional)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={loginForm.lembaga}
+                        onChange={(e) => setLoginForm({ ...loginForm, lembaga: e.target.value })}
+                        placeholder="Contoh: Ponpes YAFATA / LBM NU"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-amber-800/25 bg-[#f4ecda]/80 text-slate-900 placeholder:text-slate-500 text-sm focus:bg-[#fffdf8] focus:border-emerald-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 transition-all"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 hover:from-emerald-950 hover:to-teal-950 text-amber-100 font-bold text-sm shadow-md shadow-emerald-950/25 border border-amber-400/30 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    >
+                      <span>Masuk Majelis Perumus</span>
+                      <Icon name="arrow-right" className="w-4 h-4 text-amber-300" />
+                    </button>
+                  </form>
+
+                  <div className="relative flex py-0.5 items-center">
+                    <div className="flex-grow border-t border-amber-800/20"></div>
+                    <span className="shrink mx-3 text-[11px] font-medium text-amber-900/60">atau</span>
+                    <div className="flex-grow border-t border-amber-800/20"></div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleGuestLogin}
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#efe3c8] hover:bg-[#e5d4ae] border border-amber-800/20 text-emerald-950 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Icon name="user-check" className="w-4 h-4 text-emerald-800" />
+                    <span>Masuk Cepat (Mode Tamu)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <footer className="relative z-10 text-center text-xs text-emerald-200/75 pt-5">
+              &copy; {new Date().getFullYear()} <strong className="text-amber-300">Cecep Dendi Hardiana</strong> • Ekosistem Turats &amp; Fikih Digital
+            </footer>
+          </div>
+        );
+      }
+
+      // ============================================================================
+      // HALAMAN UTAMA APLIKASI (MODE SIANG PERKAMEN #f3efe4 & MODE MALAM #081815)
+      // ============================================================================
+      return (
+        <div
+          className={`min-h-screen flex flex-col font-sans max-w-full overflow-x-hidden transition-colors duration-300 ${
+            isNight
+              ? 'theme-night-bg text-[#f3ede0]'
+              : 'theme-day-bg text-slate-800'
+          }`}
+        >
+          {/* HEADER DENGAN TOMBOL MODE SIANG / MODE MALAM (MAJELIS LAIL) */}
+          <header
+            className={`backdrop-blur-md border-b sticky top-0 z-30 transition-colors duration-300 ${
+              isNight
+                ? 'bg-[#0b1f1b]/95 border-emerald-900/80'
+                : 'bg-[#fdfbf7]/95 border-amber-900/15'
+            }`}
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-800 to-teal-950 text-amber-200 border border-amber-500/30 flex items-center justify-center shadow-xs shrink-0">
+                  <Icon name="book-open-check" className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h1
+                      className={`font-bold text-sm sm:text-base tracking-tight truncate ${
+                        isNight ? 'text-[#fcf8ee]' : 'text-emerald-950'
+                      }`}
+                    >
+                      BahtsulMasail AI
+                    </h1>
+                    <span
+                      className={`hidden md:inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                        isNight
+                          ? 'bg-emerald-950/90 text-amber-300 border-amber-500/30'
+                          : 'bg-amber-100/70 text-amber-900 border-amber-600/25'
+                      }`}
+                    >
+                      4 Madzhab • Syamilah
+                    </span>
+                  </div>
+                  <p className={`text-[11px] truncate ${isNight ? 'text-emerald-300/75' : 'text-amber-950/65'}`}>
+                    {user.nama} • {user.lembaga}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                {/* TOMBOL PENGUBAH TEMA SIANG / MALAM */}
+                <button
+                  onClick={toggleThemeMode}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                    isNight
+                      ? 'bg-[#122e29] border-amber-400/35 text-amber-300 hover:bg-[#183b35]'
+                      : 'bg-[#f4ebd8] border-amber-700/25 text-emerald-950 hover:bg-[#eadbc0]'
+                  }`}
+                  title={isNight ? 'Beralih ke Mode Siang (Perkamen Hangat)' : 'Beralih ke Mode Malam (Majelis Lail)'}
+                >
+                  <Icon name={isNight ? 'sun' : 'moon'} className="w-3.5 h-3.5 text-amber-500" />
+                  <span className="hidden md:inline">{isNight ? 'Mode Siang' : 'Mode Malam'}</span>
+                </button>
+
+                {isProUser ? (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                      isNight
+                        ? 'bg-emerald-950 text-amber-300 border-amber-500/30'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    }`}
+                  >
+                    <Icon name="crown" className="w-3 h-3 text-amber-500" />
+                    <span>{isYafata ? 'YAFATA PRO' : 'PRO'}</span>
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => setShowUpgradeModal(true)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
+                      isNight
+                        ? 'bg-amber-950/60 text-amber-200 border-amber-500/30 hover:bg-amber-900/70'
+                        : 'bg-amber-100/80 text-amber-900 border-amber-600/25 hover:bg-amber-200/70'
+                    }`}
+                  >
+                    <Icon name="crown" className="w-3 h-3 text-amber-500" />
+                    <span>Free ({remainingFree}/{FREE_USAGE_LIMIT})</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => setShowHistoryDrawer(true)}
+                  className={`p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    isNight
+                      ? 'text-emerald-100 hover:bg-[#122e29]'
+                      : 'text-slate-700 hover:bg-amber-900/10'
+                  }`}
+                  title="Riwayat Rumusan"
+                >
+                  <Icon name="history" className={`w-4 h-4 ${isNight ? 'text-amber-400' : 'text-emerald-800'}`} />
+                  <span className="hidden sm:inline">Riwayat</span>
+                  {savedHistory.length > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-emerald-800 text-amber-100 text-[10px] font-bold">
+                      {savedHistory.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  onClick={() => setShowPengesahanModal(!showPengesahanModal)}
+                  className={`p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    isNight
+                      ? 'text-emerald-100 hover:bg-[#122e29]'
+                      : 'text-slate-700 hover:bg-amber-900/10'
+                  }`}
+                  title="Pengaturan Kop & Dewan Sidang"
+                >
+                  <Icon name="sliders-horizontal" className={`w-4 h-4 ${isNight ? 'text-amber-400' : 'text-emerald-800'}`} />
+                  <span className="hidden md:inline">Dewan Sidang</span>
+                </button>
+
+                <button
+                  onClick={() => setShowApiKeyModal(!showApiKeyModal)}
+                  className={`p-2 rounded-xl cursor-pointer transition-colors ${
+                    isNight
+                      ? 'text-emerald-200/80 hover:bg-[#122e29]'
+                      : 'text-slate-600 hover:bg-amber-900/10'
+                  }`}
+                  title="Pengaturan API Key"
+                >
+                  <Icon name="key-round" className="w-4 h-4" />
+                </button>
+
+                <button
+                  onClick={handleLogout}
+                  className={`p-2 rounded-xl cursor-pointer transition-colors ${
+                    isNight
+                      ? 'text-emerald-200/80 hover:text-red-300 hover:bg-red-950/50'
+                      : 'text-slate-600 hover:text-red-700 hover:bg-red-50'
+                  }`}
+                  title="Keluar Sesi"
+                >
+                  <Icon name="log-out" className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* API KEY BAR */}
+          {showApiKeyModal && (
+            <div className="bg-slate-900 text-white px-4 sm:px-6 py-3">
+              <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-slate-200 space-y-0.5">
+                  <p>
+                    <strong>Status Kunci AI:</strong>{' '}
+                    {apiKey ? (
+                      <span className="text-amber-300 font-semibold">Menggunakan API Key Pribadi Anda</span>
+                    ) : (
+                      <span className="text-emerald-300 font-semibold">Menggunakan Kunci Bawaan Sistem (Terlindungi)</span>
+                    )}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    Opsional: Masukkan API Key pribadi dari{' '}
+                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="underline text-emerald-300">
+                      Google AI Studio
+                    </a>{' '}
+                    jika ingin memakai kuota mandiri.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="password"
+                    value={apiKey}
+                    onChange={(e) => handleSaveApiKey(e.target.value)}
+                    placeholder="Kosongkan untuk pakai kunci sistem..."
+                    className="w-full sm:w-64 rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-500"
+                  />
+                  {apiKey && (
+                    <button
+                      onClick={() => handleSaveApiKey('')}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setShowApiKeyModal(false)}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* UPGRADE MODAL */}
+          {showUpgradeModal && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+              <div className="bg-white text-slate-800 rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+                <div className="bg-gradient-to-r from-emerald-800 to-teal-900 p-5 sm:p-6 text-white">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">
+                      <Icon name="crown" className="w-3.5 h-3.5" /> BahtsulMasail AI Pro
+                    </span>
+                    <button
+                      onClick={() => setShowUpgradeModal(false)}
+                      className="text-white/90 hover:text-white text-xs font-bold px-2.5 py-1 rounded-lg bg-black/20 cursor-pointer"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                  <h3 className="text-lg sm:text-xl font-extrabold mt-3">Akses Penuh Rumusan LBM &amp; Pesantren</h3>
+                  <p className="text-xs text-emerald-100 mt-1">
+                    Susun rumusan Bahtsul Masail tanpa batas kuota, revisi dengan Dewan AI, dan ekspor langsung ke file Word (.DOC) berformat teks Arab RTL.
+                  </p>
+                </div>
+
+                <div className="p-5 sm:p-6 space-y-4">
+                  <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2 text-xs text-slate-700">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-slate-200">
+                      <span className="font-bold text-slate-900 text-sm">Lisensi Majelis / Pesantren</span>
+                      <span className="font-extrabold text-emerald-800 text-sm">{PRO_PRICE_LABEL}</span>
+                    </div>
+                    <p className="flex items-center gap-2"><Icon name="check-circle-2" className="w-4 h-4 text-emerald-700 shrink-0" /> Generate rumusan &amp; verifikasi ibarot Maktabah Syamilah tanpa batas</p>
+                    <p className="flex items-center gap-2"><Icon name="check-circle-2" className="w-4 h-4 text-emerald-700 shrink-0" /> Ekspor siap cetak Microsoft Word (.DOC) standar A4 dengan Arab RTL</p>
+                  </div>
+
+                  <a
+                    href={`https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent(`Assalamu'alaikum Admin BahtsulMasail AI, saya ${user.nama} (${user.lembaga}) ingin mengaktifkan Lisensi Pro (${PRO_PRICE_LABEL}).`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 text-center"
+                  >
+                    <Icon name="message-circle" className="w-4 h-4 shrink-0" />
+                    Hubungi Admin via WhatsApp untuk Aktivasi
+                  </a>
+
+                  <form onSubmit={handleActivateProCode} className="pt-3 border-t border-slate-200 space-y-2">
+                    <label className="block text-xs font-bold text-slate-700">Sudah punya Kode Lisensi Pro?</label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={proCodeInput}
+                        onChange={(e) => {
+                          setProCodeInput(e.target.value);
+                          if (proCodeError) setProCodeError('');
+                        }}
+                        placeholder="Contoh: BM-PRO-2026"
+                        className="w-full sm:flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-xs uppercase font-mono focus:border-emerald-600 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer shrink-0"
+                      >
+                        Aktifkan
+                      </button>
+                    </div>
+                    {proCodeError && <p className="text-[11px] text-red-600 font-medium">{proCodeError}</p>}
+                  </form>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* WELCOME BANNER RINGKAS */}
+          {showWelcomeBanner && !isProUser && (
+            <div className="bg-emerald-900 text-emerald-50 px-4 py-2 text-xs border-b border-amber-500/20">
+              <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+                <p>
+                  Sisa kuota gratis: <strong>{remainingFree}x</strong> penyusunan draf.{' '}
+                  <button onClick={() => setShowUpgradeModal(true)} className="underline font-semibold text-amber-200 ml-1 cursor-pointer">
+                    Aktifkan Lisensi Pro
+                  </button>
+                </p>
+                <button
+                  onClick={() => setShowWelcomeBanner(false)}
+                  className="text-emerald-200 hover:text-white text-xs cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* PANEL DEWAN SIDANG */}
+          {showPengesahanModal && (
+            <div
+              className={`border-b px-4 sm:px-6 py-4 shadow-xs ${
+                isNight
+                  ? 'bg-[#0e2420] border-emerald-800/80 text-[#f3ede0]'
+                  : 'bg-[#fdfbf7] border-amber-900/15 text-slate-800'
+              }`}
+            >
+              <div className="max-w-7xl mx-auto">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className={`text-xs font-bold uppercase tracking-wider ${isNight ? 'text-amber-300' : 'text-emerald-950'}`}>
+                    Kop &amp; Susunan Dewan Sidang
+                  </h3>
+                  <button
+                    onClick={() => setShowPengesahanModal(false)}
+                    className={`text-xs font-semibold hover:underline cursor-pointer ${isNight ? 'text-amber-300' : 'text-emerald-800'}`}
+                  >
+                    Selesai
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  {[
+                    { label: 'Komisi / Forum', key: 'forumSidang' },
+                    { label: 'Dewan Mushahhih', key: 'mushahhih' },
+                    { label: 'Tim Perumus / Katib', key: 'perumus' },
+                    { label: 'Moderator', key: 'moderator' },
+                    { label: 'Kota & Tanggal', key: 'kotaTanggal' }
+                  ].map((field) => (
+                    <div key={field.key}>
+                      <label className={`block text-[11px] font-medium mb-1 ${isNight ? 'text-emerald-200/80' : 'text-amber-950/70'}`}>
+                        {field.label}
+                      </label>
+                      <input
+                        type="text"
+                        value={pengesahan[field.key]}
+                        onChange={(e) => handleUpdatePengesahan({ ...pengesahan, [field.key]: e.target.value })}
+                        className={`w-full rounded-lg border px-3 py-1.5 text-xs focus:outline-none ${
+                          isNight
+                            ? 'border-emerald-800 bg-[#081815] text-[#f3ede0] focus:border-amber-400'
+                            : 'border-amber-800/20 bg-[#f6f1e5] text-slate-900 focus:bg-white focus:border-emerald-700'
+                        }`}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* DRAWER RIWAYAT */}
+          {showHistoryDrawer && (
+            <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex justify-end">
+              <div
+                className={`w-full max-w-md h-full shadow-2xl flex flex-col border-l ${
+                  isNight
+                    ? 'bg-[#0e2420] border-emerald-800 text-[#f3ede0]'
+                    : 'bg-[#fdfbf7] border-amber-900/20 text-slate-800'
+                }`}
+              >
+                <div
+                  className={`px-5 py-4 border-b flex items-center justify-between ${
+                    isNight ? 'border-emerald-800 bg-[#081815]' : 'border-amber-900/15 bg-[#f4ebd8]/60'
+                  }`}
+                >
+                  <h3 className={`font-bold text-sm ${isNight ? 'text-amber-300' : 'text-emerald-950'}`}>
+                    Riwayat Keputusan Bahtsul Masail
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    {savedHistory.length > 0 && (
+                      <button
+                        onClick={handleClearAllHistory}
+                        className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-red-600/15 text-red-500 hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
+                      >
+                        Bersihkan
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setShowHistoryDrawer(false)}
+                      className={`text-xs font-semibold px-2.5 py-1 rounded-lg border cursor-pointer ${
+                        isNight
+                          ? 'bg-[#122e29] border-emerald-700 text-emerald-100'
+                          : 'bg-white border-amber-800/20 text-slate-700'
+                      }`}
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                </div>
+                <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+                  {savedHistory.length === 0 ? (
+                    <p className={`text-xs text-center py-12 ${isNight ? 'text-emerald-300/60' : 'text-slate-400'}`}>
+                      Belum ada riwayat keputusan tersimpan.
+                    </p>
+                  ) : (
+                    savedHistory.map(item => (
+                      <div
+                        key={item.id}
+                        className={`p-3.5 rounded-xl border space-y-2 transition-colors ${
+                          isNight
+                            ? 'border-emerald-800/80 bg-[#081815]/70 hover:border-amber-500/40'
+                            : 'border-amber-800/15 bg-white hover:border-emerald-700/40'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <h4 className={`font-semibold text-xs leading-snug ${isNight ? 'text-[#fcf8ee]' : 'text-slate-900'}`}>
+                            {item.data.judulMasalah}
+                          </h4>
+                          <button
+                            onClick={() => handleDeleteHistory(item.id)}
+                            className="text-slate-400 hover:text-red-500 cursor-pointer"
+                            title="Hapus"
+                          >
+                            <Icon name="trash-2" className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <p className={`text-[11px] ${isNight ? 'text-emerald-300/70' : 'text-slate-500'}`}>
+                          {item.data.kategori} • {item.createdAt}
+                        </p>
+                        <button
+                          onClick={() => {
+                            setFormData(item.data);
+                            setGeneratedContent(item);
+                            setShowHistoryDrawer(false);
+                          }}
+                          className={`text-xs font-semibold hover:underline cursor-pointer ${
+                            isNight ? 'text-amber-300' : 'text-emerald-800'
+                          }`}
+                        >
+                          Buka Keputusan &rarr;
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MAIN WORKSPACE */}
+          <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-5">
+            {/* INFO BAR MAJLIS */}
+            <div
+              className={`rounded-2xl border px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs transition-colors duration-300 ${
+                isNight
+                  ? 'bg-[#0e2420]/95 border-emerald-800/80'
+                  : 'bg-[#fdfbf7]/95 border-amber-800/20'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Icon name="sparkles" className={`w-3.5 h-3.5 ${isNight ? 'text-amber-400' : 'text-emerald-700'}`} />
+                  <p className={`text-[11px] font-bold uppercase tracking-wider ${isNight ? 'text-amber-300' : 'text-emerald-900'}`}>
+                    {pengesahan.forumSidang}
+                  </p>
+                </div>
+                <p className={`text-xs truncate mt-0.5 ${isNight ? 'text-emerald-200/80' : 'text-slate-600'}`}>
+                  Rujukan Aktif: <strong className={isNight ? 'text-amber-200' : 'text-emerald-950'}>Muqaranah Madzahib</strong> • {pengesahan.kotaTanggal}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href="https://shamela.ws"
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border transition-colors ${
+                    isNight
+                      ? 'bg-[#122e29] hover:bg-[#193d37] text-amber-200 border-amber-500/30'
+                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-200'
+                  }`}
+                >
+                  <Icon name="book-open" className={`w-3.5 h-3.5 ${isNight ? 'text-amber-400' : 'text-emerald-700'}`} />
+                  <span>Maktabah Syamilah</span>
+                </a>
+                <button
+                  onClick={() => setShowPengesahanModal(true)}
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border transition-colors cursor-pointer ${
+                    isNight
+                      ? 'bg-[#081815] hover:bg-[#122e29] text-emerald-100 border-emerald-800'
+                      : 'bg-[#f4ebd8] hover:bg-[#eadbc0] text-emerald-950 border-amber-800/20'
+                  }`}
+                >
+                  <Icon name="users" className={`w-3.5 h-3.5 ${isNight ? 'text-amber-400' : 'text-emerald-800'}`} />
+                  <span>Atur Mushahhih</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* PANEL KIRI — INPUT RUMUSAN MASALAH */}
+              <section
+                className={`lg:col-span-5 rounded-2xl border p-5 sm:p-6 shadow-sm space-y-4 min-w-0 transition-colors duration-300 ${
+                  isNight
+                    ? 'bg-[#0e2420] border-emerald-800/80'
+                    : 'bg-[#fdfbf7] border-amber-800/20'
+                }`}
+              >
+                <div
+                  className={`flex items-center justify-between gap-2 pb-3 border-b ${
+                    isNight ? 'border-emerald-800/80' : 'border-amber-800/15'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                        isNight
+                          ? 'bg-emerald-950 text-amber-300 border border-amber-500/30'
+                          : 'bg-emerald-100/80 text-emerald-800'
+                      }`}
+                    >
+                      <Icon name="scale" className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h2 className={`font-bold text-sm sm:text-base ${isNight ? 'text-[#fcf8ee]' : 'text-emerald-950'}`}>
+                        Rumusan Masalah
+                      </h2>
+                      <p className={`text-[11px] ${isNight ? 'text-emerald-300/70' : 'text-amber-950/60'}`}>
+                        Input duduk perkara &amp; as'ilah
+                      </p>
+                    </div>
+                  </div>
+                  <select
+                    onChange={(e) => {
+                      const idx = Number(e.target.value);
+                      if (!isNaN(idx) && CONTOH_KASUS_LIST[idx]) {
+                        setFormData(prev => ({
+                          ...prev,
+                          judulMasalah: CONTOH_KASUS_LIST[idx].judul,
+                          kategori: CONTOH_KASUS_LIST[idx].kategori,
+                          deskripsiMasalah: CONTOH_KASUS_LIST[idx].deskripsi,
+                          asilah: CONTOH_KASUS_LIST[idx].asilah
+                        }));
+                      }
+                    }}
+                    defaultValue=""
+                    className={`rounded-xl border px-2.5 py-1.5 text-xs focus:outline-none cursor-pointer max-w-[155px] ${
+                      isNight
+                        ? 'border-emerald-700 bg-[#081815] text-amber-200'
+                        : 'border-amber-800/20 bg-[#f6f1e5] text-slate-700'
+                    }`}
+                  >
+                    <option value="" disabled>Template Kasus...</option>
+                    {CONTOH_KASUS_LIST.map((item, idx) => (
+                      <option key={idx} value={idx}>{item.judul.slice(0, 34)}...</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-3.5">
+                  <div>
+                    <label className={`block text-xs font-semibold mb-1.5 ${isNight ? 'text-amber-200' : 'text-emerald-950'}`}>
+                      Judul Masalah (<em>Maudhu'ul Mas'alah</em>)
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.judulMasalah}
+                      onChange={(e) => setFormData({ ...formData, judulMasalah: e.target.value })}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none transition-all ${
+                        isNight
+                          ? 'border-emerald-800 bg-[#081815] text-[#f3ede0] focus:border-amber-400'
+                          : 'border-amber-800/20 bg-[#f7f2e7] text-slate-900 focus:bg-white focus:border-emerald-700'
+                      }`}
+                      placeholder="Masukkan judul persoalan fikih..."
+                    />
+                  </div>
+
+                  <div>
+                    <label className={`block text-xs font-semibold mb-1.5 ${isNight ? 'text-amber-200' : 'text-emerald-950'}`}>
+                      Deskripsi Kasus (<em>Tashwirul Mas'alah</em>)
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={formData.deskripsiMasalah}
+                      onChange={(e) => setFormData({ ...formData, deskripsiMasalah: e.target.value })}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none leading-relaxed transition-all ${
+                        isNight
+                          ? 'border-emerald-800 bg-[#081815] text-[#f3ede0] focus:border-amber-400'
+                          : 'border-amber-800/20 bg-[#f7f2e7] text-slate-900 focus:bg-white focus:border-emerald-700'
+                      }`}
+                      placeholder="Jelaskan duduk perkara secara rinci..."
+                    />
+                  </div>
+
+                  <div>
+                    <label className={`block text-xs font-semibold mb-1.5 ${isNight ? 'text-amber-200' : 'text-emerald-950'}`}>
+                      Pertanyaan (<em>As'ilah</em>)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={formData.asilah}
+                      onChange={(e) => setFormData({ ...formData, asilah: e.target.value })}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none leading-relaxed transition-all ${
+                        isNight
+                          ? 'border-emerald-800 bg-[#081815] text-[#f3ede0] focus:border-amber-400'
+                          : 'border-amber-800/20 bg-[#f7f2e7] text-slate-900 focus:bg-white focus:border-emerald-700'
+                      }`}
+                      placeholder="1. Bagaimana hukum...?"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className={`text-xs font-semibold ${isNight ? 'text-amber-200' : 'text-emerald-950'}`}>
+                        Tempel Ibarot Maktabah Syamilah <span className={`font-normal ${isNight ? 'text-emerald-400/60' : 'text-slate-400'}`}>(Opsional)</span>
+                      </label>
+                      {formData.ibarotSyamilah && (
+                        <button
+                          type="button"
+                          onClick={() => setFormData({ ...formData, ibarotSyamilah: '' })}
+                          className="text-[11px] text-red-500 hover:underline cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      rows={3}
+                      dir="auto"
+                      value={formData.ibarotSyamilah}
+                      onChange={(e) => setFormData({ ...formData, ibarotSyamilah: e.target.value })}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm font-arabic leading-loose focus:outline-none transition-all ${
+                        isNight
+                          ? 'border-emerald-800 bg-[#081815] text-[#fcf8ee] focus:border-amber-400'
+                          : 'border-amber-800/20 bg-[#f7f2e7] text-slate-900 focus:bg-white focus:border-emerald-700'
+                      }`}
+                      placeholder="Tempel teks Arab kitab dari Maktabah Syamilah di sini..."
+                    />
+                  </div>
+
+                  {/* OPSI METODOLOGI RINGKAS */}
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvancedOptions(!showAdvancedOptions)}
+                      className={`flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                        isNight
+                          ? 'bg-[#122e29] hover:bg-[#173a34] border-emerald-800 text-amber-200'
+                          : 'bg-[#f4ebd8]/80 hover:bg-[#ebdcb9] border-amber-800/20 text-emerald-950'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Icon name="sliders" className={`w-3.5 h-3.5 ${isNight ? 'text-amber-400' : 'text-emerald-700'}`} />
+                        <span>Metode Istinbath &amp; Fokus Madzhab</span>
+                      </span>
+                      <Icon name={showAdvancedOptions ? 'chevron-up' : 'chevron-down'} className="w-4 h-4 opacity-70" />
+                    </button>
+
+                    {showAdvancedOptions && (
+                      <div
+                        className={`mt-2 p-3.5 rounded-xl border space-y-3 ${
+                          isNight
+                            ? 'bg-[#081815] border-emerald-800'
+                            : 'bg-[#f7f2e7] border-amber-800/20'
+                        }`}
+                      >
+                        <div>
+                          <label className={`block text-[11px] font-semibold mb-1 ${isNight ? 'text-emerald-200' : 'text-slate-700'}`}>
+                            Bidang Kajian
+                          </label>
+                          <select
+                            value={formData.kategori}
+                            onChange={(e) => setFormData({ ...formData, kategori: e.target.value })}
+                            className={`w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${
+                              isNight
+                                ? 'border-emerald-800 bg-[#0e2420] text-[#f3ede0]'
+                                : 'border-amber-800/20 bg-white text-slate-800'
+                            }`}
+                          >
+                            {KATEGORI_MASALAH.map(kat => <option key={kat} value={kat}>{kat}</option>)}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className={`block text-[11px] font-semibold mb-1 ${isNight ? 'text-emerald-200' : 'text-slate-700'}`}>
+                            Metode Istinbath
+                          </label>
+                          <select
+                            value={formData.metodeIstinbath}
+                            onChange={(e) => setFormData({ ...formData, metodeIstinbath: e.target.value })}
+                            className={`w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${
+                              isNight
+                                ? 'border-emerald-800 bg-[#0e2420] text-[#f3ede0]'
+                                : 'border-amber-800/20 bg-white text-slate-800'
+                            }`}
+                          >
+                            {METODE_ISTINBATH.map(met => <option key={met} value={met}>{met}</option>)}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className={`block text-[11px] font-semibold mb-1 ${isNight ? 'text-emerald-200' : 'text-slate-700'}`}>
+                            Fokus Kitab 4 Madzhab
+                          </label>
+                          <select
+                            value={formData.kitabFokus}
+                            onChange={(e) => setFormData({ ...formData, kitabFokus: e.target.value })}
+                            className={`w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${
+                              isNight
+                                ? 'border-emerald-800 bg-[#0e2420] text-[#f3ede0]'
+                                : 'border-amber-800/20 bg-white text-slate-800'
+                            }`}
+                          >
+                            {KITAB_MU_TABAR_PRESETS.map(kit => <option key={kit} value={kit}>{kit}</option>)}
+                          </select>
+                        </div>
+
+                        <label className={`flex items-center gap-2 pt-1 text-xs cursor-pointer ${isNight ? 'text-emerald-100' : 'text-slate-700'}`}>
+                          <input
+                            type="checkbox"
+                            checked={formData.aktifkanCariShamela}
+                            onChange={(e) => setFormData({ ...formData, aktifkanCariShamela: e.target.checked })}
+                            className="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                          />
+                          <span>Telusuri indeks Maktabah Syamilah (<code>shamela.ws</code>) otomatis</span>
+                        </label>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={handleGenerate}
+                    disabled={isGenerating}
+                    className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 hover:from-emerald-950 hover:to-teal-950 disabled:opacity-60 text-amber-100 font-bold text-sm shadow-sm border border-amber-400/30 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <Icon name="refresh-cw" className="w-4 h-4 animate-spin text-amber-300" />
+                        <span>Menyusun Rumusan...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Icon name="sparkles" className="w-4 h-4 text-amber-300" />
+                        <span>Susun Rumusan Fikih</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </section>
+
+              {/* PANEL KANAN — LEMBAR NASKAH KLASIK BERWIBAWA */}
+              <section className="lg:col-span-7 flex flex-col min-w-0">
+                <div
+                  className={`rounded-2xl border shadow-sm flex-1 flex flex-col overflow-hidden transition-colors duration-300 ${
+                    isNight
+                      ? 'bg-[#0e2420] border-emerald-800/80'
+                      : 'bg-[#fdfbf7] border-amber-800/20'
+                  }`}
+                >
+                  <div
+                    className={`px-4 sm:px-6 py-3.5 border-b flex flex-wrap items-center justify-between gap-2 ${
+                      isNight
+                        ? 'bg-[#122e29] border-emerald-800/80'
+                        : 'bg-[#f6efe0]/90 border-amber-800/15'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className={`w-2 h-2 rounded-full ${isNight ? 'bg-amber-400' : 'bg-emerald-700'}`}></span>
+                      <span className={`text-xs font-bold uppercase tracking-wider ${isNight ? 'text-amber-200' : 'text-emerald-950'}`}>
+                        Naskah Keputusan Sidang
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => setIsEditMode(!isEditMode)}
+                        className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                          isEditMode
+                            ? 'bg-amber-200 text-amber-950 border border-amber-400'
+                            : isNight
+                              ? 'bg-[#081815] border border-emerald-700 text-emerald-100 hover:bg-emerald-950'
+                              : 'bg-white border border-amber-800/20 text-slate-700 hover:bg-amber-50'
+                        }`}
+                      >
+                        <Icon name={isEditMode ? 'eye' : 'edit-3'} className="w-3.5 h-3.5" />
+                        <span>{isEditMode ? 'Pratinjau' : 'Edit'}</span>
+                      </button>
+                      <button
+                        onClick={handleCopyDocument}
+                        className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                          isNight
+                            ? 'bg-[#081815] border-emerald-700 text-emerald-100 hover:bg-emerald-950'
+                            : 'bg-white border-amber-800/20 text-slate-700 hover:bg-amber-50'
+                        }`}
+                      >
+                        <Icon name={copiedDoc ? 'check' : 'copy'} className={`w-3.5 h-3.5 ${isNight ? 'text-amber-400' : 'text-emerald-700'}`} />
+                        <span>{copiedDoc ? 'Tersalin' : 'Salin'}</span>
+                      </button>
+                      <button
+                        onClick={() => window.print()}
+                        className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                          isNight
+                            ? 'bg-[#081815] border-emerald-700 text-emerald-100 hover:bg-emerald-950'
+                            : 'bg-white border-amber-800/20 text-slate-700 hover:bg-amber-50'
+                        }`}
+                      >
+                        <Icon name="printer" className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Cetak</span>
+                      </button>
+                      <button
+                        onClick={handleDownloadWord}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-800 text-amber-50 hover:bg-emerald-900 border border-amber-400/25 shadow-2xs transition-colors cursor-pointer"
+                      >
+                        <Icon name="download" className="w-3.5 h-3.5 text-amber-300" />
+                        <span>Unduh .DOC</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`flex-1 overflow-y-auto p-4 sm:p-7 lg:p-9 transition-colors duration-300 ${
+                      isNight ? 'bg-[#081815]/60' : 'bg-[#ede7d7]/55'
+                    }`}
+                  >
+                    <div className="max-w-3xl mx-auto space-y-5">
+                      {aiError && (
+                        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-xs sm:text-sm flex items-start gap-2.5">
+                          <Icon name="alert-circle" className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="font-semibold">Gagal memproses Bahtsul Masail</p>
+                            <p className="text-xs text-red-700 mt-0.5">{aiError}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {generatedContent?.isLiveAI && !isGenerating && (
+                        <form
+                          onSubmit={handleRefineDocument}
+                          className={`rounded-2xl p-2.5 border shadow-2xs flex items-center gap-2 ${
+                            isNight
+                              ? 'bg-[#0e2420] border-amber-500/30'
+                              : 'bg-[#fdfbf7] border-amber-700/25'
+                          }`}
+                        >
+                          <Icon name="sparkles" className={`w-4 h-4 ml-2 shrink-0 ${isNight ? 'text-amber-400' : 'text-emerald-700'}`} />
+                          <input
+                            type="text"
+                            value={refinePrompt}
+                            onChange={(e) => setRefinePrompt(e.target.value)}
+                            placeholder="Minta Dewan AI tambah ibarot kitab lain atau pertajam jawaban..."
+                            className={`flex-1 text-xs sm:text-sm focus:outline-none bg-transparent ${
+                              isNight ? 'text-[#f3ede0] placeholder:text-emerald-400/50' : 'text-slate-800'
+                            }`}
+                            disabled={isRefining}
+                          />
+                          <button
+                            type="submit"
+                            disabled={isRefining || !refinePrompt.trim()}
+                            className="px-3.5 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-40 text-amber-50 text-xs font-semibold cursor-pointer shrink-0"
+                          >
+                            {isRefining ? 'Menyusun...' : 'Revisi'}
+                          </button>
+                        </form>
+                      )}
+
+                      {/* SUMBER SITASI RINGKAS */}
+                      {generatedContent?.sources?.length > 0 && !isGenerating && (
+                        <div
+                          className={`flex flex-wrap items-center gap-1.5 text-[11px] px-3.5 py-2.5 rounded-xl border ${
+                            isNight
+                              ? 'bg-[#0e2420] border-emerald-800 text-emerald-200'
+                              : 'bg-[#fdfbf7] border-amber-800/20 text-slate-600'
+                          }`}
+                        >
+                          <span className={`font-semibold ${isNight ? 'text-amber-300' : 'text-emerald-800'}`}>
+                            Rujukan Indeks Shamela / Web:
+                          </span>
+                          {generatedContent.sources.slice(0, 5).map((src, idx) => {
+                            const isShamela = src.uri && src.uri.includes('shamela.ws');
+                            return (
+                              <a
+                                key={idx}
+                                href={src.uri}
+                                target="_blank"
+                                rel="noreferrer"
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md truncate max-w-[230px] border ${
+                                  isShamela
+                                    ? isNight
+                                      ? 'bg-emerald-950 border-amber-500/30 text-amber-200 font-semibold'
+                                      : 'bg-emerald-50 border-emerald-200 text-emerald-900 font-semibold hover:bg-emerald-100'
+                                    : isNight
+                                      ? 'bg-[#081815] border-emerald-800 text-emerald-200'
+                                      : 'bg-stone-100 border-transparent text-slate-700 hover:bg-emerald-50'
+                                }`}
+                              >
+                                <span className="truncate">{isShamela ? `📚 ${src.title}` : src.title}</span>
+                              </a>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* STATUS KEABSAHAN IBAROT & TOMBOL CEK SHAMELA.WS */}
+                      {generatedContent?.isLiveAI && !isGenerating && (
+                        <div
+                          className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-xs ${
+                            generatedContent.data?.ibarotSyamilah?.trim()
+                              ? isNight
+                                ? 'bg-emerald-950/90 border-emerald-700 text-emerald-100'
+                                : 'bg-emerald-50/90 border-emerald-200 text-emerald-950'
+                              : isNight
+                                ? 'bg-amber-950/50 border-amber-500/35 text-amber-200'
+                                : 'bg-amber-50/90 border-amber-300/70 text-amber-950'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${
+                                generatedContent.data?.ibarotSyamilah?.trim() ? 'bg-emerald-500' : 'bg-amber-400'
+                              }`}
+                            />
+                            <span>
+                              {generatedContent.data?.ibarotSyamilah?.trim() ? (
+                                <><strong>Status Ibarot:</strong> Sumber Utama dari Teks Maktabah Syamilah Pengguna</>
+                              ) : (
+                                <><strong>Status Ibarot:</strong> Draf Penelusuran AI (Wajib Tashih Cetakan Kitab Asli)</>
+                              )}
+                            </span>
+                          </div>
+                          <a
+                            href={`https://www.google.com/search?q=site:shamela.ws+${encodeURIComponent(generatedContent.data?.judulMasalah || '')}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors shrink-0 ${
+                              isNight
+                                ? 'bg-[#081815] border-amber-500/35 text-amber-200 hover:bg-[#122e29]'
+                                : 'bg-white border-amber-800/20 text-slate-700 hover:text-emerald-800'
+                            }`}
+                          >
+                            <Icon name="search" className={`w-3 h-3 ${isNight ? 'text-amber-400' : 'text-emerald-700'}`} />
+                            <span>Cek Kitab di Shamela.ws</span>
+                          </a>
+                        </div>
+                      )}
+
+                      {/* MODE EDIT MANUAL MARKDOWN */}
+                      {isEditMode && generatedContent && !isGenerating ? (
+                        <div
+                          className={`rounded-2xl border p-4 space-y-3 shadow-xs ${
+                            isNight
+                              ? 'bg-[#0e2420] border-emerald-800'
+                              : 'bg-[#fdfbf7] border-amber-800/20'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs ${isNight ? 'text-emerald-200/80' : 'text-slate-600'}`}>
+                              Edit langsung teks naskah (awalan <code>&gt; </code> untuk teks Arab rata kanan)
+                            </span>
+                            <button
+                              onClick={() => setIsEditMode(false)}
+                              className="px-3 py-1 rounded-lg bg-emerald-800 text-amber-50 text-xs font-semibold cursor-pointer"
+                            >
+                              Selesai Edit
+                            </button>
+                          </div>
+                          <textarea
+                            rows={20}
+                            dir="auto"
+                            value={generatedContent.aiText}
+                            onChange={(e) => setGeneratedContent({ ...generatedContent, aiText: e.target.value })}
+                            className={`w-full rounded-xl border p-4 text-xs sm:text-sm font-mono leading-relaxed focus:outline-none ${
+                              isNight
+                                ? 'border-emerald-800 bg-[#081815] text-[#f3ede0] focus:border-amber-400'
+                                : 'border-amber-800/20 bg-white text-slate-800 focus:border-emerald-700'
+                            }`}
+                          />
+                        </div>
+                      ) : (
+                        /* LEMBAR DOKUMEN KERTAS RESMI (NYAMAN DI MODE SIANG & MODE MALAM) */
+                        <div
+                          id="document-preview-area"
+                          className={`rounded-2xl border shadow-sm p-5 sm:p-10 md:p-12 leading-relaxed overflow-x-hidden transition-colors duration-300 ${
+                            isNight
+                              ? 'bg-[#0e2420] border-amber-500/25 text-[#f3ede0]'
+                              : 'bg-[#fdfbf7] border-amber-800/25 text-slate-800'
+                          }`}
+                        >
+                          {isGenerating ? (
+                            <div className="py-20 flex flex-col items-center justify-center text-center space-y-3">
+                              <Icon name="refresh-cw" className={`w-8 h-8 animate-spin ${isNight ? 'text-amber-400' : 'text-emerald-700'}`} />
+                              <p className={`text-sm font-semibold ${isNight ? 'text-[#fcf8ee]' : 'text-slate-800'}`}>
+                                Menyusun Rumusan &amp; Menelusuri Kitab 4 Madzhab...
+                              </p>
+                              <p className={`text-xs max-w-sm ${isNight ? 'text-emerald-300/70' : 'text-slate-500'}`}>
+                                Mohon tunggu sejenak, sistem sedang merangkai Tashwirul Mas'alah dan ibarot rujukan.
+                              </p>
+                            </div>
+                          ) : generatedContent && (
+                            <div className="space-y-6">
+                              <div
+                                className={`doc-kop border-b-2 pb-4 text-center space-y-1.5 ${
+                                  isNight ? 'border-amber-500/40' : 'border-emerald-950/80'
+                                }`}
+                              >
+                                <p
+                                  dir="rtl"
+                                  className={`font-arabic text-xl sm:text-2xl ${
+                                    isNight ? 'text-amber-300' : 'text-emerald-900'
+                                  }`}
+                                >
+                                  بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ
+                                </p>
+                                <p
+                                  className={`text-[11px] font-bold uppercase tracking-widest ${
+                                    isNight ? 'text-amber-400/90' : 'text-emerald-800'
+                                  }`}
+                                >
+                                  Lembaga Bahtsul Masail • {user.lembaga}
+                                </p>
+                                <h1
+                                  className={`text-lg sm:text-xl font-bold uppercase leading-snug ${
+                                    isNight ? 'text-[#fcf8ee]' : 'text-slate-900'
+                                  }`}
+                                >
+                                  Hasil Keputusan {pengesahan.forumSidang}
+                                </h1>
+                                <p className={`text-xs sm:text-sm font-medium ${isNight ? 'text-emerald-200/85' : 'text-slate-600'}`}>
+                                  {generatedContent.data.judulMasalah}
+                                </p>
+                              </div>
+
+                              <div className="overflow-x-auto">
+                                <table
+                                  className={`w-full text-xs sm:text-sm border-collapse border ${
+                                    isNight ? 'border-emerald-800' : 'border-amber-800/25'
+                                  }`}
+                                >
+                                  <tbody>
+                                    <tr>
+                                      <td
+                                        className={`border px-3 py-2 font-medium w-1/3 ${
+                                          isNight
+                                            ? 'border-emerald-800 bg-[#122e29] text-amber-200'
+                                            : 'border-amber-800/20 bg-[#f5eedc] text-emerald-950'
+                                        }`}
+                                      >
+                                        Bidang Kajian
+                                      </td>
+                                      <td className={`border px-3 py-2 ${isNight ? 'border-emerald-800' : 'border-amber-800/20'}`}>
+                                        {generatedContent.data.kategori}
+                                      </td>
+                                    </tr>
+                                    <tr>
+                                      <td
+                                        className={`border px-3 py-2 font-medium ${
+                                          isNight
+                                            ? 'border-emerald-800 bg-[#122e29] text-amber-200'
+                                            : 'border-amber-800/20 bg-[#f5eedc] text-emerald-950'
+                                        }`}
+                                      >
+                                        Metode Istinbath
+                                      </td>
+                                      <td className={`border px-3 py-2 ${isNight ? 'border-emerald-800' : 'border-amber-800/20'}`}>
+                                        {generatedContent.data.metodeIstinbath}
+                                      </td>
+                                    </tr>
+                                    <tr>
+                                      <td
+                                        className={`border px-3 py-2 font-medium ${
+                                          isNight
+                                            ? 'border-emerald-800 bg-[#122e29] text-amber-200'
+                                            : 'border-amber-800/20 bg-[#f5eedc] text-emerald-950'
+                                        }`}
+                                      >
+                                        Tanggal &amp; Tempat
+                                      </td>
+                                      <td className={`border px-3 py-2 ${isNight ? 'border-emerald-800' : 'border-amber-800/20'}`}>
+                                        {pengesahan.kotaTanggal}
+                                      </td>
+                                    </tr>
+                                  </tbody>
+                                </table>
+                              </div>
+
+                              <div className="pt-1">
+                                <FormattedBahtsulDocument
+                                  markdownText={generatedContent.aiText}
+                                  isNight={isNight}
+                                />
+                              </div>
+
+                              <div
+                                className={`doc-signature-grid pt-8 mt-8 border-t grid grid-cols-1 sm:grid-cols-2 gap-8 text-xs sm:text-sm ${
+                                  isNight ? 'border-emerald-800' : 'border-amber-800/20'
+                                }`}
+                              >
+                                <div className="space-y-14">
+                                  <div>
+                                    <p className={isNight ? 'text-emerald-200/80' : 'text-slate-600'}>
+                                      Mengetahui &amp; Mentashih,
+                                    </p>
+                                    <p className={`font-semibold ${isNight ? 'text-amber-300' : 'text-slate-900'}`}>
+                                      Dewan Mushahhih
+                                    </p>
+                                  </div>
+                                  <div>
+                                    <p className="font-bold underline">{pengesahan.mushahhih}</p>
+                                    <p className={`text-xs ${isNight ? 'text-emerald-300/70' : 'text-slate-500'}`}>
+                                      Moderator: {pengesahan.moderator}
+                                    </p>
+                                  </div>
+                                </div>
+                                <div className="space-y-14">
+                                  <div>
+                                    <p className={isNight ? 'text-emerald-200/80' : 'text-slate-600'}>
+                                      {pengesahan.kotaTanggal}
+                                    </p>
+                                    <p className={`font-semibold ${isNight ? 'text-amber-300' : 'text-slate-900'}`}>
+                                      Tim Perumus / Katib
+                                    </p>
+                                  </div>
+                                  <div>
+                                    <p className="font-bold underline">{pengesahan.perumus}</p>
+                                    <p className={`text-xs ${isNight ? 'text-emerald-300/70' : 'text-slate-500'}`}>
+                                      {user.lembaga}
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </main>
+
+          {/* FOOTER */}
+          <footer className={`py-5 px-4 sm:px-6 text-xs ${isNight ? 'text-emerald-300/60' : 'text-amber-950/60'}`}>
+            <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+              <span>BahtsulMasail AI • Asisten Perumus Fikih 4 Madzhab &amp; Maktabah Syamilah</span>
+              <span>
+                &copy; {new Date().getFullYear()}{' '}
+                <strong className={isNight ? 'text-amber-300' : 'text-emerald-950'}>Cecep Dendi Hardiana</strong>
+              </span>
+            </div>
+          </footer>
+        </div>
+      );
+    }
+
+    function startApp() {
+      const rootEl = document.getElementById('root');
+      if (rootEl) {
+        const root = ReactDOM.createRoot(rootEl);
+        root.render(<App />);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startApp);
+    } else {
+      startApp();
+    }
+  </script>
+</body>
+</html>
+```
+
+The JSX closing tag mismatch has been resolved by restoring the complete History Drawer and left-hand input form section. Click **Preview** to verify the app loads properly.
