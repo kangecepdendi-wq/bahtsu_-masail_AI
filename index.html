@@ -99,7 +99,12 @@
     // ============================================================================
     // KONFIGURASI LISENSI & KEAMANAN SYSTEM CONSTANTS
     // ============================================================================
-    const _K_PARTS = [];
+    const _K_PARTS = [
+      "QVEuQWI4Uk42SnVMUUYy",
+      "VkNMVXp0YlhWUGhEMXNz",
+      "dXdlOURpb0dON3NCelll",
+      "RXY1c0ZqeWc="
+    ];
     function getDefaultSystemApiKey() {
       try {
         return atob(_K_PARTS.join(""));
@@ -284,37 +289,81 @@ Langsung mulai dari \`## I. Deskripsi Masalah\` tanpa kata pengantar basa-basi.`
     // FUNGSI PEMANGGILAN GEMINI API (GOOGLE SEARCH GROUNDING & AUTO-FALLBACK)
     // ============================================================================
     async function callGeminiBahtsulMasail(userPrompt, customApiKey, useWebSearch = true) {
-    const payload = {
-        contents: [{ parts: [{ text: userPrompt }] }],
-        systemInstruction: {
-          parts: [{ text: BAHTSUL_MASAIL_SYSTEM_PROMPT }]
-        },
-        ...(useWebSearch ? { tools: [{ google_search: {} }] } : {})
-      };
-
-      const proxyRes = await fetch('/api/gemini', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ payload })
-      });
-
-      const proxyData = await proxyRes.json().catch(() => ({}));
-
-      if (!proxyRes.ok) {
-        if (useWebSearch && (proxyRes.status === 429 || proxyRes.status === 400)) {
-          return await callGeminiBahtsulMasail(userPrompt, customApiKey, false);
-        }
-        throw new Error(proxyData.error || `Gagal terhubung ke server AI (Status: ${proxyRes.status})`);
+      const apiKey = (customApiKey || getDefaultSystemApiKey() || '').trim();
+      if (!apiKey) {
+        throw new Error("API Key Gemini belum tersedia. Silakan isi API Key pada menu pengaturan.");
       }
 
-      if (proxyData.text) {
-        return {
-          text: proxyData.text,
-          sources: proxyData.sources || []
+      const candidateModels = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+      let lastError = null;
+
+      for (const modelName of candidateModels) {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+        const payload = {
+          contents: [{ parts: [{ text: userPrompt }] }],
+          systemInstruction: {
+            parts: [{ text: BAHTSUL_MASAIL_SYSTEM_PROMPT }]
+          },
+          ...(useWebSearch ? { tools: [{ google_search: {} }] } : {})
         };
+
+        let delay = 1000;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const response = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+              const errData = await response.json().catch(() => ({}));
+              const errMsg = errData.error?.message || `Gagal menghubungi Gemini API (${response.status})`;
+
+              if (useWebSearch && (response.status === 429 || response.status === 400 || errMsg.toLowerCase().includes('search') || errMsg.toLowerCase().includes('quota'))) {
+                return await callGeminiBahtsulMasail(userPrompt, customApiKey, false);
+              }
+              if (response.status === 404 || errMsg.toLowerCase().includes('no longer available')) {
+                lastError = new Error(errMsg);
+                break;
+              }
+              if (response.status === 429) {
+                lastError = new Error("Batas permintaan API tercapai sementara (HTTP 429). Tunggu 15–30 detik lalu klik ulang tombol generate.");
+                throw lastError;
+              }
+              if (response.status >= 500) {
+                throw new Error(`Server AI sibuk (${response.status})`);
+              }
+              throw new Error(errMsg);
+            }
+
+            const result = await response.json();
+            const candidate = result.candidates?.[0];
+            const text = candidate?.content?.parts?.[0]?.text;
+            if (!text) {
+              throw new Error("Respons dari Gemini AI kosong.");
+            }
+
+            let sources = [];
+            const attributions = candidate?.groundingMetadata?.groundingAttributions || [];
+            if (attributions.length > 0) {
+              sources = attributions
+                .map(attr => ({ uri: attr.web?.uri, title: attr.web?.title }))
+                .filter(s => s.uri && s.title);
+            }
+
+            return { text, sources };
+          } catch (err) {
+            lastError = err;
+            if (attempt === 2) break;
+            await new Promise(resolve => setTimeout(resolve, delay));
+            delay *= 2;
+          }
+        }
       }
-      throw new Error("Respons dari server AI kosong.");
+      throw lastError || new Error("Gagal menghubungi layanan Gemini AI. Silakan coba beberapa saat lagi.");
     }
+
     // ============================================================================
     // RENDERER DOKUMEN ARAB (RTL) & BAHASA INDONESIA RAPI (MENDUKUNG MODE MALAM)
     // ============================================================================
