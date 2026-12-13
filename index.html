@@ -313,17 +313,8 @@ Langsung mulai dari \`## I. Deskripsi Masalah\` tanpa kata pengantar basa-basi.`
           sources: proxyData.sources || []
         };
       }
-
-      throw new Error("Respons dari server AI kosong.");
-      }
-
-      if (proxyData.text) {
-        return proxyData.text;
-      }
-
       throw new Error("Respons dari server AI kosong.");
     }
-
     // ============================================================================
     // RENDERER DOKUMEN ARAB (RTL) & BAHASA INDONESIA RAPI (MENDUKUNG MODE MALAM)
     // ============================================================================
